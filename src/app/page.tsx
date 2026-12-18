@@ -1,0 +1,278 @@
+ 
+const loads = [
+  {
+    id: "CFB-1001",
+    origin: "Toronto, ON",
+    destination: "Montreal, QC",
+    equipment: "Dry Van",
+    rate: "$2,450",
+    status: "Available",
+  },
+  {
+    id: "CFB-1002",
+    origin: "Vancouver, BC",
+    destination: "Calgary, AB",
+    equipment: "Reefer",
+    rate: "$3,200",
+    status: "Available",
+  },
+  {
+    id: "CFB-1003",
+    origin: "Winnipeg, MB",
+    destination: "Toronto, ON",
+    equipment: "Flatbed",
+    rate: "$2,850",
+    status: "Booked",
+  },
+  {
+    id: "CFB-1004",
+    origin: "Ottawa, ON",
+    destination: "Quebec City, QC",
+    equipment: "Dry Van",
+    rate: "$1,650",
+    status: "Available",
+  },
+];
+
+const stats = [
+  { label: "Active Loads", value: "248", change: "+12.5%" },
+  { label: "Available Trucks", value: "186", change: "+8.2%" },
+  { label: "Total Brokers", value: "64", change: "+5.4%" },
+  { label: "Loads Booked", value: "132", change: "+18.7%" },
+];
+
+const lanes = [
+  { route: "Toronto → Montreal", distance: "542 km", rate: "$2.10/km" },
+  { route: "Vancouver → Calgary", distance: "971 km", rate: "$2.35/km" },
+  { route: "Toronto → Ottawa", distance: "450 km", rate: "$1.95/km" },
+  { route: "Calgary → Edmonton", distance: "300 km", rate: "$2.05/km" },
+];
+
+const navigation = [
+  { name: "Dashboard", href: "/" },
+  { name: "Find Loads", href: "/find-loads" },
+  { name: "Post a Load", href: "/post-load" },
+  { name: "Truck Board", href: "/truck-board" },
+  { name: "Carrier Directory", href: "/carrier-directory" },
+  { name: "Lane Rates", href: "/lane-rates" },
+  { name: "Bookings", href: "/bookings" },
+  { name: "Documents", href: "/documents" },
+  { name: "Settings", href: "/settings" },
+];
+
+export default function Home() {
+  return (
+    <main className="min-h-screen bg-[#F3F5F8] text-slate-800">
+      <div className="flex min-h-screen">
+        {/* Sidebar */}
+        <aside className="hidden w-64 shrink-0 bg-[#142D4E] p-6 text-white md:block">
+          <div className="mb-10">
+            <h1 className="text-2xl font-extrabold tracking-tight">
+              CFB<span className="text-blue-400">.</span>
+            </h1>
+            <p className="mt-1 text-xs text-slate-300">
+              Canadian Freight Board
+            </p>
+          </div>
+
+          <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-slate-400">
+            Main Menu
+          </p>
+
+          <nav className="space-y-2">
+  {navigation.map((item) => (
+    <a
+      key={item.name}
+      href={item.href}
+      className={`block rounded-lg px-4 py-3 text-sm transition ${
+        item.name === "Dashboard"
+          ? "bg-[#315F89] font-semibold text-white"
+          : "text-slate-300 hover:bg-white/10 hover:text-white"
+      }`}
+    >
+      {item.name}
+    </a>
+  ))}
+</nav>
+
+          <div className="mt-12 rounded-xl border border-white/10 bg-white/5 p-4">
+            <p className="text-sm font-semibold">Need assistance?</p>
+            <p className="mt-2 text-xs leading-5 text-slate-300">
+              Contact the Canadian Freight Board support team.
+            </p>
+            <button className="mt-4 w-full rounded-lg bg-white px-3 py-2 text-sm font-semibold text-[#142D4E]">
+              Get Support
+            </button>
+          </div>
+
+          <div className="mt-8 border-t border-white/10 pt-5">
+            <p className="text-sm font-semibold">Demo Broker Account</p>
+            <p className="mt-1 text-xs text-slate-400">
+              broker@canadianfreight.ca
+            </p>
+          </div>
+        </aside>
+
+        {/* Main Content */}
+        <section className="min-w-0 flex-1">
+          {/* Header */}
+          <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-5 md:px-8">
+            <div>
+              <p className="text-sm text-slate-500">Canadian Freight Board</p>
+              <h2 className="mt-1 text-xl font-bold text-[#142D4E]">
+                Broker Dashboard
+              </h2>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <button className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium">
+                Notifications
+              </button>
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#315F89] font-bold text-white">
+                B
+              </div>
+            </div>
+          </header>
+
+          <div className="p-5 md:p-8">
+            {/* Welcome */}
+            <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h3 className="text-2xl font-bold text-[#142D4E]">
+                  Welcome back, Broker!
+                </h3>
+                <p className="mt-1 text-sm text-slate-500">
+                  Here is what is happening with your freight business today.
+                </p>
+              </div>
+
+              <button className="rounded-lg bg-[#315F89] px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#244c72]">
+                + Post New Load
+              </button>
+            </div>
+
+            {/* Statistics */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {stats.map((stat) => (
+                <div
+                  key={stat.label}
+                  className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+                >
+                  <p className="text-sm text-slate-500">{stat.label}</p>
+                  <div className="mt-3 flex items-end justify-between">
+                    <h4 className="text-3xl font-bold text-[#142D4E]">
+                      {stat.value}
+                    </h4>
+                    <span className="text-sm font-semibold text-green-600">
+                      {stat.change}
+                    </span>
+                  </div>
+                  <p className="mt-3 text-xs text-slate-400">
+                    Compared to last month
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {/* Recent Loads */}
+            <div className="mt-8 rounded-xl border border-slate-200 bg-white shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
+                <div>
+                  <h4 className="font-bold text-[#142D4E]">Recent Loads</h4>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Latest freight listings
+                  </p>
+                </div>
+                <button className="text-sm font-semibold text-[#315F89]">
+                  View All →
+                </button>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[650px] text-left text-sm">
+                  <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                    <tr>
+                      <th className="px-5 py-4">Load ID</th>
+                      <th className="px-5 py-4">Origin</th>
+                      <th className="px-5 py-4">Destination</th>
+                      <th className="px-5 py-4">Equipment</th>
+                      <th className="px-5 py-4">Rate</th>
+                      <th className="px-5 py-4">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {loads.map((load) => (
+                      <tr
+                        key={load.id}
+                        className="border-t border-slate-100"
+                      >
+                        <td className="px-5 py-4 font-semibold text-[#315F89]">
+                          {load.id}
+                        </td>
+                        <td className="px-5 py-4">{load.origin}</td>
+                        <td className="px-5 py-4">{load.destination}</td>
+                        <td className="px-5 py-4">{load.equipment}</td>
+                        <td className="px-5 py-4 font-semibold">
+                          {load.rate}
+                        </td>
+                        <td className="px-5 py-4">
+                          <span
+                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                              load.status === "Available"
+                                ? "bg-green-100 text-green-700"
+                                : "bg-blue-100 text-blue-700"
+                            }`}
+                          >
+                            {load.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Lane Rates */}
+            <div className="mt-8 rounded-xl border border-slate-200 bg-white shadow-sm">
+              <div className="border-b border-slate-100 p-5">
+                <h4 className="font-bold text-[#142D4E]">
+                  Current Lane Rates
+                </h4>
+                <p className="mt-1 text-xs text-slate-500">
+                  Illustrative demo rates in Canadian dollars
+                </p>
+              </div>
+
+              <div className="divide-y divide-slate-100">
+                {lanes.map((lane) => (
+                  <div
+                    key={lane.route}
+                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-slate-800">
+                        {lane.route}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Distance: {lane.distance}
+                      </p>
+                    </div>
+                    <p className="font-bold text-[#315F89]">{lane.rate}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Footer */}
+            <footer className="mt-8 pb-4 text-center text-xs text-slate-400">
+              © 2026 Canadian Freight Board. Demo version.
+              <br />
+              All loads and lane rates shown are fictional sample data.
+            </footer>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}

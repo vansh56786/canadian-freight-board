@@ -1,4 +1,8 @@
- 
+
+"use client";
+
+import { useState } from "react";
+
 const loads = [
   {
     id: "CFB-1001",
@@ -61,10 +65,13 @@ const navigation = [
 ];
 
 export default function Home() {
+  const [menuOpen, setMenuOpen] = useState(false);
+
   return (
     <main className="min-h-screen bg-[#F3F5F8] text-slate-800">
       <div className="flex min-h-screen">
-        {/* Sidebar */}
+
+        {/* Desktop Sidebar */}
         <aside className="hidden w-64 shrink-0 bg-[#142D4E] p-6 text-white md:block">
           <div className="mb-10">
             <h1 className="text-2xl font-extrabold tracking-tight">
@@ -80,20 +87,20 @@ export default function Home() {
           </p>
 
           <nav className="space-y-2">
-  {navigation.map((item) => (
-    <a
-      key={item.name}
-      href={item.href}
-      className={`block rounded-lg px-4 py-3 text-sm transition ${
-        item.name === "Dashboard"
-          ? "bg-[#315F89] font-semibold text-white"
-          : "text-slate-300 hover:bg-white/10 hover:text-white"
-      }`}
-    >
-      {item.name}
-    </a>
-  ))}
-</nav>
+            {navigation.map((item) => (
+              <a
+                key={item.name}
+                href={item.href}
+                className={`block rounded-lg px-4 py-3 text-sm transition ${
+                  item.name === "Dashboard"
+                    ? "bg-[#315F89] font-semibold text-white"
+                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                {item.name}
+              </a>
+            ))}
+          </nav>
 
           <div className="mt-12 rounded-xl border border-white/10 bg-white/5 p-4">
             <p className="text-sm font-semibold">Need assistance?</p>
@@ -113,15 +120,109 @@ export default function Home() {
           </div>
         </aside>
 
+        {/* Mobile Sidebar */}
+        {menuOpen && (
+          <div className="fixed inset-0 z-50 md:hidden">
+
+            <button
+              type="button"
+              aria-label="Close menu"
+              onClick={() => setMenuOpen(false)}
+              className="absolute inset-0 h-full w-full bg-black/50"
+            />
+
+            <aside className="relative z-10 h-full w-[280px] max-w-[85vw] overflow-y-auto bg-[#142D4E] p-6 text-white shadow-2xl">
+
+              <div className="mb-10 flex items-center justify-between">
+                <div>
+                  <h1 className="text-2xl font-extrabold tracking-tight">
+                    CFB<span className="text-blue-400">.</span>
+                  </h1>
+                  <p className="mt-1 text-xs text-slate-300">
+                    Canadian Freight Board
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen(false)}
+                  aria-label="Close navigation"
+                  className="rounded-lg px-3 py-2 text-2xl text-white hover:bg-white/10"
+                >
+                  ×
+                </button>
+              </div>
+
+              <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-slate-400">
+                Main Menu
+              </p>
+
+              <nav className="space-y-2">
+                {navigation.map((item) => (
+                  <a
+                    key={item.name}
+                    href={item.href}
+                    onClick={() => setMenuOpen(false)}
+                    className={`block rounded-lg px-4 py-3 text-sm transition ${
+                      item.name === "Dashboard"
+                        ? "bg-[#315F89] font-semibold text-white"
+                        : "text-slate-300 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    {item.name}
+                  </a>
+                ))}
+              </nav>
+
+              <div className="mt-10 rounded-xl border border-white/10 bg-white/5 p-4">
+                <p className="text-sm font-semibold">Need assistance?</p>
+                <p className="mt-2 text-xs leading-5 text-slate-300">
+                  Contact the Canadian Freight Board support team.
+                </p>
+                <button className="mt-4 w-full rounded-lg bg-white px-3 py-2 text-sm font-semibold text-[#142D4E]">
+                  Get Support
+                </button>
+              </div>
+
+              <div className="mt-8 border-t border-white/10 pt-5">
+                <p className="text-sm font-semibold">Demo Broker Account</p>
+                <p className="mt-1 text-xs text-slate-400">
+                  broker@canadianfreight.ca
+                </p>
+              </div>
+
+            </aside>
+          </div>
+        )}
+
         {/* Main Content */}
         <section className="min-w-0 flex-1">
+
           {/* Header */}
           <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-5 md:px-8">
-            <div>
-              <p className="text-sm text-slate-500">Canadian Freight Board</p>
-              <h2 className="mt-1 text-xl font-bold text-[#142D4E]">
-                Broker Dashboard
-              </h2>
+
+            <div className="flex items-center gap-3">
+
+              {/* Mobile Menu Button */}
+              <button
+                type="button"
+                onClick={() => setMenuOpen(true)}
+                aria-label="Open navigation menu"
+                aria-expanded={menuOpen}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-xl text-[#142D4E] transition hover:bg-slate-100 md:hidden"
+              >
+                ☰
+              </button>
+
+              <div>
+                <p className="text-sm text-slate-500">
+                  Canadian Freight Board
+                </p>
+                <h2 className="mt-1 text-xl font-bold text-[#142D4E]">
+                  Broker Dashboard
+                </h2>
+              </div>
+
             </div>
 
             <div className="flex items-center gap-3">
@@ -132,9 +233,11 @@ export default function Home() {
                 B
               </div>
             </div>
+
           </header>
 
           <div className="p-5 md:p-8">
+
             {/* Welcome */}
             <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
               <div>
@@ -147,11 +250,11 @@ export default function Home() {
               </div>
 
               <a
-  href="/post-load"
-  className="rounded-lg bg-[#315F89] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#142D4E]"
->
-  + Post New Load
-</a>
+                href="/post-load"
+                className="rounded-lg bg-[#315F89] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#142D4E]"
+              >
+                + Post New Load
+              </a>
             </div>
 
             {/* Statistics */}
@@ -273,6 +376,7 @@ export default function Home() {
               <br />
               All loads and lane rates shown are fictional sample data.
             </footer>
+
           </div>
         </section>
       </div>

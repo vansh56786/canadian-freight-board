@@ -123,7 +123,6 @@ export default function Home() {
         {/* Mobile Sidebar */}
         {menuOpen && (
           <div className="fixed inset-0 z-50 md:hidden">
-
             <button
               type="button"
               aria-label="Close menu"
@@ -132,7 +131,6 @@ export default function Home() {
             />
 
             <aside className="relative z-10 h-full w-[280px] max-w-[85vw] overflow-y-auto bg-[#142D4E] p-6 text-white shadow-2xl">
-
               <div className="mb-10 flex items-center justify-between">
                 <div>
                   <h1 className="text-2xl font-extrabold tracking-tight">
@@ -190,7 +188,6 @@ export default function Home() {
                   broker@canadianfreight.ca
                 </p>
               </div>
-
             </aside>
           </div>
         )}
@@ -199,7 +196,7 @@ export default function Home() {
         <section className="min-w-0 flex-1">
 
           {/* Header */}
-          <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-5 md:px-8">
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-4 md:gap-4 md:px-8 md:py-5">
 
             <div className="flex items-center gap-3">
 
@@ -215,33 +212,33 @@ export default function Home() {
               </button>
 
               <div>
-                <p className="text-sm text-slate-500">
+                <p className="text-xs text-slate-500 md:text-sm">
                   Canadian Freight Board
                 </p>
-                <h2 className="mt-1 text-xl font-bold text-[#142D4E]">
+                <h2 className="mt-1 text-lg font-bold text-[#142D4E] md:text-xl">
                   Broker Dashboard
                 </h2>
               </div>
 
             </div>
 
-            <div className="flex items-center gap-3">
-              <button className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium">
+            <div className="flex items-center gap-2 md:gap-3">
+              <button className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium md:px-4 md:text-sm">
                 Notifications
               </button>
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#315F89] font-bold text-white">
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#315F89] text-sm font-bold text-white md:h-10 md:w-10 md:text-base">
                 B
               </div>
             </div>
 
           </header>
 
-          <div className="p-5 md:p-8">
+          <div className="p-4 md:p-8">
 
             {/* Welcome */}
-            <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
+            <div className="mb-6 flex flex-col items-start gap-4 md:mb-7 md:flex-row md:items-center md:justify-between">
               <div>
-                <h3 className="text-2xl font-bold text-[#142D4E]">
+                <h3 className="text-xl font-bold text-[#142D4E] md:text-2xl">
                   Welcome back, Broker!
                 </h3>
                 <p className="mt-1 text-sm text-slate-500">
@@ -251,29 +248,33 @@ export default function Home() {
 
               <a
                 href="/post-load"
-                className="rounded-lg bg-[#315F89] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#142D4E]"
+                className="w-full rounded-lg bg-[#315F89] px-5 py-3 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-[#142D4E] md:w-auto"
               >
                 + Post New Load
               </a>
             </div>
 
             {/* Statistics */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
               {stats.map((stat) => (
                 <div
                   key={stat.label}
-                  className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+                  className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:p-5"
                 >
-                  <p className="text-sm text-slate-500">{stat.label}</p>
-                  <div className="mt-3 flex items-end justify-between">
-                    <h4 className="text-3xl font-bold text-[#142D4E]">
+                  <p className="text-xs text-slate-500 md:text-sm">
+                    {stat.label}
+                  </p>
+
+                  <div className="mt-2 flex flex-wrap items-end justify-between gap-1 md:mt-3">
+                    <h4 className="text-2xl font-bold text-[#142D4E] md:text-3xl">
                       {stat.value}
                     </h4>
-                    <span className="text-sm font-semibold text-green-600">
+                    <span className="text-xs font-semibold text-green-600 md:text-sm">
                       {stat.change}
                     </span>
                   </div>
-                  <p className="mt-3 text-xs text-slate-400">
+
+                  <p className="mt-2 text-[10px] text-slate-400 md:mt-3 md:text-xs">
                     Compared to last month
                   </p>
                 </div>
@@ -281,10 +282,12 @@ export default function Home() {
             </div>
 
             {/* Recent Loads */}
-            <div className="mt-8 rounded-xl border border-slate-200 bg-white shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
+            <div className="mt-6 rounded-xl border border-slate-200 bg-white shadow-sm md:mt-8">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 md:p-5">
                 <div>
-                  <h4 className="font-bold text-[#142D4E]">Recent Loads</h4>
+                  <h4 className="font-bold text-[#142D4E]">
+                    Recent Loads
+                  </h4>
                   <p className="mt-1 text-xs text-slate-500">
                     Latest freight listings
                   </p>
@@ -306,6 +309,7 @@ export default function Home() {
                       <th className="px-5 py-4">Status</th>
                     </tr>
                   </thead>
+
                   <tbody>
                     {loads.map((load) => (
                       <tr
@@ -340,8 +344,8 @@ export default function Home() {
             </div>
 
             {/* Lane Rates */}
-            <div className="mt-8 rounded-xl border border-slate-200 bg-white shadow-sm">
-              <div className="border-b border-slate-100 p-5">
+            <div className="mt-6 rounded-xl border border-slate-200 bg-white shadow-sm md:mt-8">
+              <div className="border-b border-slate-100 p-4 md:p-5">
                 <h4 className="font-bold text-[#142D4E]">
                   Current Lane Rates
                 </h4>
@@ -354,7 +358,7 @@ export default function Home() {
                 {lanes.map((lane) => (
                   <div
                     key={lane.route}
-                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-5 md:py-4"
                   >
                     <div>
                       <p className="text-sm font-semibold text-slate-800">
@@ -364,7 +368,9 @@ export default function Home() {
                         Distance: {lane.distance}
                       </p>
                     </div>
-                    <p className="font-bold text-[#315F89]">{lane.rate}</p>
+                    <p className="text-sm font-bold text-[#315F89]">
+                      {lane.rate}
+                    </p>
                   </div>
                 ))}
               </div>

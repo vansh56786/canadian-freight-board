@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, type FormEvent } from "react";
@@ -5,6 +6,8 @@ import { useState, type FormEvent } from "react";
 type LoadForm = {
   origin: string;
   destination: string;
+  pickupPostalCode: string;
+  dropPostalCode: string;
   pickupDate: string;
   deliveryDate: string;
   equipment: string;
@@ -18,6 +21,8 @@ type LoadForm = {
 const initialForm: LoadForm = {
   origin: "",
   destination: "",
+  pickupPostalCode: "",
+  dropPostalCode: "",
   pickupDate: "",
   deliveryDate: "",
   equipment: "Dry Van",
@@ -28,28 +33,141 @@ const initialForm: LoadForm = {
   instructions: "",
 };
 
+const equipmentOptions = [
+  "Flatbed",
+  "Step Deck",
+  "Drop Deck",
+  "Gooseneck",
+  "Box Truck",
+  "Reefer",
+  "Roll Tite",
+  "Conestoga",
+  "Hazmat Flatbed",
+  "Dry Van",
+];
+
+type LocationField = "pickupPostalCode" | "dropPostalCode";
+
 export default function PostLoad() {
   const [form, setForm] = useState<LoadForm>(initialForm);
   const [submitted, setSubmitted] = useState(false);
   const [loadId, setLoadId] = useState("");
 
-  function handleChange(
-    field: keyof LoadForm,
-    value: string
-  ) {
+  const [lookupStatus, setLookupStatus] = useState({
+    pickup: "",
+    drop: "",
+  });
+
+  const [loadingLocation, setLoadingLocation] = useState({
+    pickup: false,
+    drop: false,
+  });
+
+  function handleChange(field: keyof LoadForm, value: string) {
     setForm((previous) => ({
       ...previous,
       [field]: value,
     }));
   }
 
+  async function lookupPostalCode(field: LocationField) {
+    const isPickup = field === "pickupPostalCode";
+    const key = isPickup ? "pickup" : "drop";
+
+    const postalCode = form[field]
+      .trim()
+      .replace(/\s+/g, "")
+      .toUpperCase();
+
+    if (!postalCode) {
+      setLookupStatus((previous) => ({
+        ...previous,
+        [key]: "",
+      }));
+      return;
+    }
+
+    // Canadian postal lookup uses the first 3 characters (FSA).
+    const lookupCode = postalCode.slice(0, 3);
+
+    setLoadingLocation((previous) => ({
+      ...previous,
+      [key]: true,
+    }));
+
+    setLookupStatus((previous) => ({
+      ...previous,
+      [key]: "",
+    }));
+
+    try {
+      const response = await fetch(
+        `https://api.zippopotam.us/CA/${encodeURIComponent(lookupCode)}`
+      );
+
+      if (!response.ok) {
+        throw new Error("Postal code not found");
+      }
+
+      const data = await response.json();
+      const place = data.places?.[0];
+
+      if (!place) {
+        throw new Error("Location not found");
+      }
+
+      const city = place["place name"];
+      const province =
+        place["state abbreviation"] || place.state;
+
+      if (!city || !province) {
+        throw new Error("Location details unavailable");
+      }
+
+      const location = `${city}, ${province}`;
+
+      setForm((previous) => ({
+        ...previous,
+        [field]: postalCode,
+        [isPickup ? "origin" : "destination"]: location,
+      }));
+
+      setLookupStatus((previous) => ({
+        ...previous,
+        [key]: `Location found: ${location}`,
+      }));
+    } catch {
+      setLookupStatus((previous) => ({
+        ...previous,
+        [key]: "Location not found. Please check the postal code.",
+      }));
+
+      setForm((previous) => ({
+        ...previous,
+        [isPickup ? "origin" : "destination"]: "",
+      }));
+    } finally {
+      setLoadingLocation((previous) => ({
+        ...previous,
+        [key]: false,
+      }));
+    }
+  }
+
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
+    if (!form.origin || !form.destination) {
+      alert("Please enter valid Pickup and Drop postal codes.");
+      return;
+    }
 
     const newLoad = {
       id: `CFB-${Date.now()}`,
       origin: form.origin,
       destination: form.destination,
+      pickupPostalCode: form.pickupPostalCode,
+      dropPostalCode: form.dropPostalCode,
       pickupDate: form.pickupDate,
       deliveryDate: form.deliveryDate,
       equipment: form.equipment,
@@ -115,6 +233,7 @@ export default function PostLoad() {
                 setForm(initialForm);
                 setSubmitted(false);
                 setLoadId("");
+                setLookupStatus({ pickup: "", drop: "" });
               }}
               className="rounded-lg border border-slate-300 px-6 py-3 font-semibold text-[#142D4E] hover:bg-slate-100"
             >
@@ -136,7 +255,6 @@ export default function PostLoad() {
   return (
     <main className="min-h-screen bg-[#F3F5F8] p-4 md:p-8">
       <div className="mx-auto max-w-5xl">
-
         <a
           href="/"
           className="mb-6 inline-flex rounded-lg bg-[#142D4E] px-5 py-3 text-sm font-semibold text-white hover:bg-[#315F89]"
@@ -165,38 +283,107 @@ export default function PostLoad() {
             <div className="grid gap-5 md:grid-cols-2">
               <div>
                 <label className="mb-2 block text-sm font-semibold text-slate-700">
-                  Origin *
+                  Pickup Postal Code *
                 </label>
+
                 <input
                   required
-                  value={form.origin}
-                  onChange={(e) =>
-                    handleChange("origin", e.target.value)
-                  }
-                  placeholder="Toronto, ON"
-                  className="w-full rounded-lg border border-slate-300 p-3 outline-none focus:border-[#315F89]"
+                  value={form.pickupPostalCode}
+                  onChange={(e) => {
+                    handleChange("pickupPostalCode", e.target.value);
+                    setLookupStatus((previous) => ({
+                      ...previous,
+                      pickup: "",
+                    }));
+                  }}
+                  onBlur={() => lookupPostalCode("pickupPostalCode")}
+                  placeholder="Example: M5V 3L9"
+                  className="w-full rounded-lg border border-slate-300 p-3 uppercase outline-none focus:border-[#315F89]"
                 />
+
+                <p className="mt-2 text-xs text-slate-500">
+                  Enter Canadian postal code to find pickup location.
+                </p>
+
+                {loadingLocation.pickup && (
+                  <p className="mt-2 text-sm text-blue-600">
+                    Finding pickup location...
+                  </p>
+                )}
+
+                {lookupStatus.pickup && (
+                  <p
+                    className={`mt-2 text-sm ${
+                      lookupStatus.pickup.startsWith("Location found")
+                        ? "text-green-600"
+                        : "text-red-600"
+                    }`}
+                  >
+                    {lookupStatus.pickup}
+                  </p>
+                )}
+
+                {form.origin && (
+                  <p className="mt-2 rounded-lg bg-slate-50 p-3 text-sm font-semibold text-[#142D4E]">
+                    Pickup: {form.origin}
+                  </p>
+                )}
               </div>
 
               <div>
                 <label className="mb-2 block text-sm font-semibold text-slate-700">
-                  Destination *
+                  Drop Postal Code *
                 </label>
+
                 <input
                   required
-                  value={form.destination}
-                  onChange={(e) =>
-                    handleChange("destination", e.target.value)
-                  }
-                  placeholder="Montreal, QC"
-                  className="w-full rounded-lg border border-slate-300 p-3 outline-none focus:border-[#315F89]"
+                  value={form.dropPostalCode}
+                  onChange={(e) => {
+                    handleChange("dropPostalCode", e.target.value);
+                    setLookupStatus((previous) => ({
+                      ...previous,
+                      drop: "",
+                    }));
+                  }}
+                  onBlur={() => lookupPostalCode("dropPostalCode")}
+                  placeholder="Example: H3B 1A7"
+                  className="w-full rounded-lg border border-slate-300 p-3 uppercase outline-none focus:border-[#315F89]"
                 />
+
+                <p className="mt-2 text-xs text-slate-500">
+                  Enter Canadian postal code to find drop location.
+                </p>
+
+                {loadingLocation.drop && (
+                  <p className="mt-2 text-sm text-blue-600">
+                    Finding drop location...
+                  </p>
+                )}
+
+                {lookupStatus.drop && (
+                  <p
+                    className={`mt-2 text-sm ${
+                      lookupStatus.drop.startsWith("Location found")
+                        ? "text-green-600"
+                        : "text-red-600"
+                    }`}
+                  >
+                    {lookupStatus.drop}
+                  </p>
+                )}
+
+                {form.destination && (
+                  <p className="mt-2 rounded-lg bg-slate-50 p-3 text-sm font-semibold text-[#142D4E]">
+                    Drop: {form.destination}
+                  </p>
+                )}
               </div>
 
               <div>
                 <label className="mb-2 block text-sm font-semibold text-slate-700">
                   Pickup Date *
                 </label>
+
                 <input
                   required
                   type="date"
@@ -212,6 +399,7 @@ export default function PostLoad() {
                 <label className="mb-2 block text-sm font-semibold text-slate-700">
                   Delivery Date *
                 </label>
+
                 <input
                   required
                   type="date"
@@ -238,6 +426,7 @@ export default function PostLoad() {
                 <label className="mb-2 block text-sm font-semibold text-slate-700">
                   Equipment Type *
                 </label>
+
                 <select
                   required
                   value={form.equipment}
@@ -246,12 +435,11 @@ export default function PostLoad() {
                   }
                   className="w-full rounded-lg border border-slate-300 p-3 outline-none focus:border-[#315F89]"
                 >
-                  <option>Dry Van</option>
-                  <option>Reefer</option>
-                  <option>Flatbed</option>
-                  <option>Step Deck</option>
-                  <option>Box Truck</option>
-                  <option>Other</option>
+                  {equipmentOptions.map((equipment) => (
+                    <option key={equipment} value={equipment}>
+                      {equipment}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -259,6 +447,7 @@ export default function PostLoad() {
                 <label className="mb-2 block text-sm font-semibold text-slate-700">
                   Weight (lbs) *
                 </label>
+
                 <input
                   required
                   min="1"
@@ -276,6 +465,7 @@ export default function PostLoad() {
                 <label className="mb-2 block text-sm font-semibold text-slate-700">
                   Rate (CAD) *
                 </label>
+
                 <input
                   required
                   min="1"
@@ -303,6 +493,7 @@ export default function PostLoad() {
                 <label className="mb-2 block text-sm font-semibold text-slate-700">
                   Company Name *
                 </label>
+
                 <input
                   required
                   value={form.company}
@@ -318,6 +509,7 @@ export default function PostLoad() {
                 <label className="mb-2 block text-sm font-semibold text-slate-700">
                   Contact Email *
                 </label>
+
                 <input
                   required
                   type="email"
@@ -335,6 +527,7 @@ export default function PostLoad() {
               <label className="mb-2 block text-sm font-semibold text-slate-700">
                 Special Instructions
               </label>
+
               <textarea
                 rows={4}
                 value={form.instructions}
@@ -350,7 +543,13 @@ export default function PostLoad() {
           <div className="border-t border-slate-200 pt-6">
             <button
               type="submit"
-              className="w-full rounded-lg bg-[#142D4E] px-6 py-4 font-bold text-white hover:bg-[#315F89]"
+              disabled={
+                loadingLocation.pickup ||
+                loadingLocation.drop ||
+                !form.origin ||
+                !form.destination
+              }
+              className="w-full rounded-lg bg-[#142D4E] px-6 py-4 font-bold text-white hover:bg-[#315F89] disabled:cursor-not-allowed disabled:opacity-50"
             >
               Submit Load
             </button>

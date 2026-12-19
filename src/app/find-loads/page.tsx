@@ -47,14 +47,13 @@ export default function FindLoads() {
   return (
     <main className="min-h-screen bg-[#F3F5F8] p-6 md:p-10">
       <div className="mx-auto max-w-7xl">
-      
-<a
-  href="/"
-  className="inline-flex items-center gap-2 rounded-lg bg-[#315F89] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#142D4E]"
->
-  ← Back to Dashboard
-</a>
 
+        <a
+          href="/"
+          className="inline-flex items-center gap-2 rounded-lg bg-[#315F89] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#142D4E]"
+        >
+          ← Back to Dashboard
+        </a>
 
         <div className="mt-6">
           <h1 className="text-3xl font-bold text-[#142D4E]">Find Loads</h1>
@@ -87,9 +86,16 @@ export default function FindLoads() {
               className="rounded-lg border border-slate-300 p-3 text-sm text-slate-800"
             >
               <option>All Equipment</option>
-              <option>Dry Van</option>
-              <option>Reefer</option>
               <option>Flatbed</option>
+              <option>Step Deck</option>
+              <option>Drop Deck</option>
+              <option>Gooseneck</option>
+              <option>Box Truck</option>
+              <option>Reefer</option>
+              <option>Roll Tite</option>
+              <option>Conestoga</option>
+              <option>Hazmat Flatbed</option>
+              <option>Dry Van</option>
             </select>
           </div>
 

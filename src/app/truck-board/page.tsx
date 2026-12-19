@@ -75,7 +75,10 @@ export default function TruckBoard() {
     <main className="min-h-screen bg-[#F3F5F8] p-6 md:p-10">
       <div className="mx-auto max-w-7xl">
 
-        <a href="/" className="text-sm font-semibold text-[#315F89]">
+        <a
+          href="/"
+          className="inline-flex items-center gap-2 rounded-lg bg-[#315F89] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#142D4E]"
+        >
           ← Back to Dashboard
         </a>
 

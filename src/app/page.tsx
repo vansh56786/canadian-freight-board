@@ -146,9 +146,12 @@ export default function Home() {
                 </p>
               </div>
 
-              <button className="rounded-lg bg-[#315F89] px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#244c72]">
-                + Post New Load
-              </button>
+              <a
+  href="/post-load"
+  className="rounded-lg bg-[#315F89] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#142D4E]"
+>
+  + Post New Load
+</a>
             </div>
 
             {/* Statistics */}

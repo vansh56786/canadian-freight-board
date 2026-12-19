@@ -47,9 +47,14 @@ export default function FindLoads() {
   return (
     <main className="min-h-screen bg-[#F3F5F8] p-6 md:p-10">
       <div className="mx-auto max-w-7xl">
-        <a href="/" className="text-sm font-semibold text-[#315F89]">
-          ← Back to Dashboard
-        </a>
+      
+<a
+  href="/"
+  className="inline-flex items-center gap-2 rounded-lg bg-[#315F89] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#142D4E]"
+>
+  ← Back to Dashboard
+</a>
+
 
         <div className="mt-6">
           <h1 className="text-3xl font-bold text-[#142D4E]">Find Loads</h1>

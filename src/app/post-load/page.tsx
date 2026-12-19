@@ -1,98 +1,130 @@
-
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
+
+type LoadForm = {
+  origin: string;
+  destination: string;
+  pickupDate: string;
+  deliveryDate: string;
+  equipment: string;
+  weight: string;
+  rate: string;
+  company: string;
+  contact: string;
+  instructions: string;
+};
+
+const initialForm: LoadForm = {
+  origin: "",
+  destination: "",
+  pickupDate: "",
+  deliveryDate: "",
+  equipment: "Dry Van",
+  weight: "",
+  rate: "",
+  company: "",
+  contact: "",
+  instructions: "",
+};
 
 export default function PostLoad() {
-  const [form, setForm] = useState({
-    origin: "",
-    destination: "",
-    pickupDate: "",
-    deliveryDate: "",
-    equipment: "Dry Van",
-    weight: "",
-    rate: "",
-    company: "",
-    contact: "",
-    instructions: "",
-  });
-
+  const [form, setForm] = useState<LoadForm>(initialForm);
   const [submitted, setSubmitted] = useState(false);
+  const [loadId, setLoadId] = useState("");
 
-  function updateField(field: string, value: string) {
-    setForm((previous) => ({ ...previous, [field]: value }));
+  function handleChange(
+    field: keyof LoadForm,
+    value: string
+  ) {
+    setForm((previous) => ({
+      ...previous,
+      [field]: value,
+    }));
   }
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
-  e.preventDefault();
+    e.preventDefault();
 
-  const newLoad = {
-    id: `CFB-${Date.now()}`,
-    origin: form.origin,
-    destination: form.destination,
-    pickupDate: form.pickupDate,
-    deliveryDate: form.deliveryDate,
-    equipment: form.equipment,
-    weight: Number(form.weight),
-    rate: Number(form.rate),
-    company: form.company,
-    contact: form.contact,
-    instructions: form.instructions,
-  };
+    const newLoad = {
+      id: `CFB-${Date.now()}`,
+      origin: form.origin,
+      destination: form.destination,
+      pickupDate: form.pickupDate,
+      deliveryDate: form.deliveryDate,
+      equipment: form.equipment,
+      weight: Number(form.weight),
+      rate: Number(form.rate),
+      company: form.company,
+      contact: form.contact,
+      instructions: form.instructions,
+    };
 
-  const existingLoads = JSON.parse(
-    localStorage.getItem("cfb-loads") || "[]"
-  );
+    try {
+      const existingLoads = JSON.parse(
+        localStorage.getItem("cfb-loads") || "[]"
+      );
 
-  localStorage.setItem(
-    "cfb-loads",
-    JSON.stringify([...existingLoads, newLoad])
-  );
+      if (!Array.isArray(existingLoads)) {
+        throw new Error("Invalid saved loads data");
+      }
 
-  setSubmitted(true);
-}
+      localStorage.setItem(
+        "cfb-loads",
+        JSON.stringify([...existingLoads, newLoad])
+      );
 
-  const inputClass =
-    "w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-800 outline-none focus:border-[#315F89] focus:ring-2 focus:ring-blue-100";
-
-  const labelClass =
-    "mb-2 block text-sm font-semibold text-slate-700";
+      setLoadId(newLoad.id);
+      setSubmitted(true);
+    } catch {
+      alert("Unable to save load. Please try again.");
+    }
+  }
 
   if (submitted) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#F3F5F8] p-6">
-        <div className="w-full max-w-lg rounded-2xl bg-white p-8 text-center shadow-lg">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-100 text-3xl text-green-700">
-            ✓
-          </div>
-          <h1 className="mt-5 text-2xl font-bold text-[#142D4E]">
+      <main className="min-h-screen bg-[#F3F5F8] p-6">
+        <div className="mx-auto max-w-2xl rounded-2xl bg-white p-8 text-center shadow-sm">
+          <div className="mb-4 text-5xl">✅</div>
+
+          <h1 className="text-3xl font-bold text-[#142D4E]">
             Load Submitted!
           </h1>
-          <p className="mt-3 text-sm text-slate-500">
-            Your demo load form was submitted successfully.
+
+          <p className="mt-3 text-slate-600">
+            Your load has been successfully posted.
           </p>
-          <button
-            onClick={() => {
-              setSubmitted(false);
-              setForm({
-                origin: "",
-                destination: "",
-                pickupDate: "",
-                deliveryDate: "",
-                equipment: "Dry Van",
-                weight: "",
-                rate: "",
-                company: "",
-                contact: "",
-                instructions: "",
-              });
-            }}
-            className="mt-6 rounded-lg bg-[#315F89] px-6 py-3 font-semibold text-white"
-          >
-            Post Another Load
-          </button>
-          <div className="mt-4">
-            <a href="/" className="text-sm font-semibold text-[#315F89]">
+
+          <div className="my-6 rounded-xl bg-slate-50 p-4">
+            <p className="text-sm text-slate-500">Load ID</p>
+            <p className="mt-1 text-xl font-bold text-[#315F89]">
+              {loadId}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap justify-center gap-3">
+            <a
+              href="/find-loads"
+              className="rounded-lg bg-[#315F89] px-6 py-3 font-semibold text-white hover:bg-[#142D4E]"
+            >
+              View Loads
+            </a>
+
+            <button
+              onClick={() => {
+                setForm(initialForm);
+                setSubmitted(false);
+                setLoadId("");
+              }}
+              className="rounded-lg border border-slate-300 px-6 py-3 font-semibold text-[#142D4E] hover:bg-slate-100"
+            >
+              Post Another Load
+            </button>
+
+            <a
+              href="/"
+              className="rounded-lg border border-slate-300 px-6 py-3 font-semibold text-[#142D4E] hover:bg-slate-100"
+            >
               Back to Dashboard
             </a>
           </div>
@@ -102,185 +134,232 @@ export default function PostLoad() {
   }
 
   return (
-    <main className="min-h-screen bg-[#F3F5F8] p-5 md:p-10">
+    <main className="min-h-screen bg-[#F3F5F8] p-4 md:p-8">
       <div className="mx-auto max-w-5xl">
-        <a href="/" className="text-sm font-semibold text-[#315F89]">
+
+        <a
+          href="/"
+          className="mb-6 inline-flex rounded-lg bg-[#142D4E] px-5 py-3 text-sm font-semibold text-white hover:bg-[#315F89]"
+        >
           ← Back to Dashboard
         </a>
 
-        <div className="mb-8 mt-6">
+        <div className="mb-6">
           <h1 className="text-3xl font-bold text-[#142D4E]">
             Post a Load
           </h1>
-          <p className="mt-2 text-sm text-slate-500">
-            Create a freight listing and find the right carrier.
+          <p className="mt-2 text-slate-600">
+            Enter your freight details to post a new load.
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="mb-6 border-b pb-4 text-lg font-bold text-[#142D4E]">
-              1. Route Information
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-6 rounded-2xl bg-white p-6 shadow-sm md:p-8"
+        >
+          <section>
+            <h2 className="mb-4 text-xl font-bold text-[#142D4E]">
+              Route Information
             </h2>
 
             <div className="grid gap-5 md:grid-cols-2">
               <div>
-                <label className={labelClass}>Pickup Location *</label>
+                <label className="mb-2 block text-sm font-semibold text-slate-700">
+                  Origin *
+                </label>
                 <input
                   required
                   value={form.origin}
-                  onChange={(e) => updateField("origin", e.target.value)}
-                  placeholder="e.g. Toronto, ON"
-                  className={inputClass}
+                  onChange={(e) =>
+                    handleChange("origin", e.target.value)
+                  }
+                  placeholder="Toronto, ON"
+                  className="w-full rounded-lg border border-slate-300 p-3 outline-none focus:border-[#315F89]"
                 />
               </div>
 
               <div>
-                <label className={labelClass}>Delivery Location *</label>
+                <label className="mb-2 block text-sm font-semibold text-slate-700">
+                  Destination *
+                </label>
                 <input
                   required
                   value={form.destination}
-                  onChange={(e) => updateField("destination", e.target.value)}
-                  placeholder="e.g. Montreal, QC"
-                  className={inputClass}
+                  onChange={(e) =>
+                    handleChange("destination", e.target.value)
+                  }
+                  placeholder="Montreal, QC"
+                  className="w-full rounded-lg border border-slate-300 p-3 outline-none focus:border-[#315F89]"
                 />
               </div>
 
               <div>
-                <label className={labelClass}>Pickup Date *</label>
+                <label className="mb-2 block text-sm font-semibold text-slate-700">
+                  Pickup Date *
+                </label>
                 <input
                   required
                   type="date"
                   value={form.pickupDate}
-                  onChange={(e) => updateField("pickupDate", e.target.value)}
-                  className={inputClass}
+                  onChange={(e) =>
+                    handleChange("pickupDate", e.target.value)
+                  }
+                  className="w-full rounded-lg border border-slate-300 p-3 outline-none focus:border-[#315F89]"
                 />
               </div>
 
               <div>
-                <label className={labelClass}>Delivery Date</label>
+                <label className="mb-2 block text-sm font-semibold text-slate-700">
+                  Delivery Date *
+                </label>
                 <input
+                  required
                   type="date"
+                  min={form.pickupDate || undefined}
                   value={form.deliveryDate}
-                  onChange={(e) => updateField("deliveryDate", e.target.value)}
-                  className={inputClass}
+                  onChange={(e) =>
+                    handleChange("deliveryDate", e.target.value)
+                  }
+                  className="w-full rounded-lg border border-slate-300 p-3 outline-none focus:border-[#315F89]"
                 />
               </div>
             </div>
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="mb-6 border-b pb-4 text-lg font-bold text-[#142D4E]">
-              2. Freight Details
+          <hr className="border-slate-200" />
+
+          <section>
+            <h2 className="mb-4 text-xl font-bold text-[#142D4E]">
+              Freight Details
             </h2>
 
             <div className="grid gap-5 md:grid-cols-2">
               <div>
-                <label className={labelClass}>Equipment Type *</label>
+                <label className="mb-2 block text-sm font-semibold text-slate-700">
+                  Equipment Type *
+                </label>
                 <select
                   required
                   value={form.equipment}
-                  onChange={(e) => updateField("equipment", e.target.value)}
-                  className={inputClass}
+                  onChange={(e) =>
+                    handleChange("equipment", e.target.value)
+                  }
+                  className="w-full rounded-lg border border-slate-300 p-3 outline-none focus:border-[#315F89]"
                 >
                   <option>Dry Van</option>
                   <option>Reefer</option>
                   <option>Flatbed</option>
                   <option>Step Deck</option>
-                  <option>Power Only</option>
                   <option>Box Truck</option>
-                  <option>Container</option>
+                  <option>Other</option>
                 </select>
               </div>
 
               <div>
-                <label className={labelClass}>Weight (lbs) *</label>
+                <label className="mb-2 block text-sm font-semibold text-slate-700">
+                  Weight (lbs) *
+                </label>
                 <input
                   required
-                  type="number"
                   min="1"
+                  type="number"
                   value={form.weight}
-                  onChange={(e) => updateField("weight", e.target.value)}
-                  placeholder="e.g. 40000"
-                  className={inputClass}
+                  onChange={(e) =>
+                    handleChange("weight", e.target.value)
+                  }
+                  placeholder="40000"
+                  className="w-full rounded-lg border border-slate-300 p-3 outline-none focus:border-[#315F89]"
                 />
               </div>
 
               <div>
-                <label className={labelClass}>Offered Rate (CAD) *</label>
+                <label className="mb-2 block text-sm font-semibold text-slate-700">
+                  Rate (CAD) *
+                </label>
                 <input
                   required
-                  type="number"
                   min="1"
+                  type="number"
                   value={form.rate}
-                  onChange={(e) => updateField("rate", e.target.value)}
-                  placeholder="e.g. 2450"
-                  className={inputClass}
+                  onChange={(e) =>
+                    handleChange("rate", e.target.value)
+                  }
+                  placeholder="2450"
+                  className="w-full rounded-lg border border-slate-300 p-3 outline-none focus:border-[#315F89]"
                 />
               </div>
             </div>
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="mb-6 border-b pb-4 text-lg font-bold text-[#142D4E]">
-              3. Broker Information
+          <hr className="border-slate-200" />
+
+          <section>
+            <h2 className="mb-4 text-xl font-bold text-[#142D4E]">
+              Company Information
             </h2>
 
             <div className="grid gap-5 md:grid-cols-2">
               <div>
-                <label className={labelClass}>Company Name *</label>
+                <label className="mb-2 block text-sm font-semibold text-slate-700">
+                  Company Name *
+                </label>
                 <input
                   required
                   value={form.company}
-                  onChange={(e) => updateField("company", e.target.value)}
-                  placeholder="Your company name"
-                  className={inputClass}
+                  onChange={(e) =>
+                    handleChange("company", e.target.value)
+                  }
+                  placeholder="Maple Star Logistics"
+                  className="w-full rounded-lg border border-slate-300 p-3 outline-none focus:border-[#315F89]"
                 />
               </div>
 
               <div>
-                <label className={labelClass}>Contact Information *</label>
+                <label className="mb-2 block text-sm font-semibold text-slate-700">
+                  Contact Email *
+                </label>
                 <input
                   required
+                  type="email"
                   value={form.contact}
-                  onChange={(e) => updateField("contact", e.target.value)}
-                  placeholder="Email or phone"
-                  className={inputClass}
+                  onChange={(e) =>
+                    handleChange("contact", e.target.value)
+                  }
+                  placeholder="demo@company.ca"
+                  className="w-full rounded-lg border border-slate-300 p-3 outline-none focus:border-[#315F89]"
                 />
               </div>
             </div>
 
             <div className="mt-5">
-              <label className={labelClass}>Special Instructions</label>
+              <label className="mb-2 block text-sm font-semibold text-slate-700">
+                Special Instructions
+              </label>
               <textarea
                 rows={4}
                 value={form.instructions}
-                onChange={(e) => updateField("instructions", e.target.value)}
-                placeholder="Add freight details, loading instructions, etc."
-                className={inputClass}
+                onChange={(e) =>
+                  handleChange("instructions", e.target.value)
+                }
+                placeholder="Enter any special freight handling or delivery instructions..."
+                className="w-full rounded-lg border border-slate-300 p-3 outline-none focus:border-[#315F89]"
               />
             </div>
           </section>
 
-          <div className="flex flex-wrap justify-end gap-3">
-            <a
-              href="/"
-              className="rounded-lg border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-600"
-            >
-              Cancel
-            </a>
+          <div className="border-t border-slate-200 pt-6">
             <button
               type="submit"
-              className="rounded-lg bg-[#315F89] px-8 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#244c72]"
+              className="w-full rounded-lg bg-[#142D4E] px-6 py-4 font-bold text-white hover:bg-[#315F89]"
             >
-              Submit Load →
+              Submit Load
             </button>
           </div>
-        </form>
 
-        <p className="mt-6 text-center text-xs text-slate-400">
-          Canadian Freight Board · Demo Version · Rates in CAD
-        </p>
+          <p className="text-center text-xs text-slate-500">
+            Canadian Freight Board | Demo Environment | Rates in CAD
+          </p>
+        </form>
       </div>
     </main>
   );

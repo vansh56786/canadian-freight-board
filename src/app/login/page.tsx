@@ -108,6 +108,15 @@ export default function LoginPage() {
               autoComplete="current-password"
               className="w-full rounded-lg border border-slate-300 p-3 outline-none focus:border-[#315F89]"
             />
+
+            <div className="mt-2 text-right">
+              <Link
+                href="/forgot-password"
+                className="text-sm font-semibold text-[#315F89] hover:underline"
+              >
+                Forgot Password?
+              </Link>
+            </div>
           </div>
 
           {error && (

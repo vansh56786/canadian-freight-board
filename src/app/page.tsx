@@ -15,38 +15,10 @@ type Load = {
 };
 
 const fallbackLoads: Load[] = [
-  {
-    id: "CFB-1001",
-    origin: "Toronto, ON",
-    destination: "Montreal, QC",
-    equipment: "Dry Van",
-    rate: 2450,
-    status: "Available",
-  },
-  {
-    id: "CFB-1002",
-    origin: "Vancouver, BC",
-    destination: "Calgary, AB",
-    equipment: "Reefer",
-    rate: 3200,
-    status: "Available",
-  },
-  {
-    id: "CFB-1003",
-    origin: "Winnipeg, MB",
-    destination: "Toronto, ON",
-    equipment: "Flatbed",
-    rate: 2850,
-    status: "Booked",
-  },
-  {
-    id: "CFB-1004",
-    origin: "Ottawa, ON",
-    destination: "Quebec City, QC",
-    equipment: "Dry Van",
-    rate: 1650,
-    status: "Available",
-  },
+  { id: "CFB-1001", origin: "Toronto, ON", destination: "Montreal, QC", equipment: "Dry Van", rate: 2450, status: "Available" },
+  { id: "CFB-1002", origin: "Vancouver, BC", destination: "Calgary, AB", equipment: "Reefer", rate: 3200, status: "Available" },
+  { id: "CFB-1003", origin: "Winnipeg, MB", destination: "Toronto, ON", equipment: "Flatbed", rate: 2850, status: "Booked" },
+  { id: "CFB-1004", origin: "Ottawa, ON", destination: "Quebec City, QC", equipment: "Dry Van", rate: 1650, status: "Available" },
 ];
 
 const stats = [
@@ -94,6 +66,15 @@ export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
+  const [loads, setLoads] = useState<Load[]>(fallbackLoads);
+  const [loadsLoading, setLoadsLoading] = useState(true);
+  const [loadsError, setLoadsError] = useState("");
+
+  const [userName, setUserName] = useState("User");
+  const [userEmail, setUserEmail] = useState("");
+  const [userRole, setUserRole] = useState("Account");
+  const [userInitial, setUserInitial] = useState("U");
+
   async function handleLogout() {
     if (loggingOut) return;
 
@@ -103,9 +84,7 @@ export default function Home() {
       const supabase = createClient();
       const { error } = await supabase.auth.signOut();
 
-      if (error) {
-        throw error;
-      }
+      if (error) throw error;
 
       router.replace("/login");
       router.refresh();
@@ -120,51 +99,51 @@ export default function Home() {
     }
   }
 
-  const [loads, setLoads] = useState<Load[]>(fallbackLoads);
-  const [loadsLoading, setLoadsLoading] = useState(true);
-  const [loadsError, setLoadsError] = useState("");
-
-  const [userName, setUserName] = useState("User");
-  const [userEmail, setUserEmail] = useState("");
-  const [userRole, setUserRole] = useState("Account");
-  const [userInitial, setUserInitial] = useState("U");
-
+  // Fetch user information from Supabase profiles table
   useEffect(() => {
     let active = true;
 
     async function fetchUser() {
       try {
         const supabase = createClient();
-        const { data, error } = await supabase.auth.getUser();
 
-        if (error) {
-          throw error;
-        }
+        const { data: authData, error: authError } =
+          await supabase.auth.getUser();
 
-        if (!data.user || !active) {
-          return;
-        }
+        if (authError) throw authError;
 
-        const user = data.user;
+        if (!authData.user || !active) return;
+
+        const user = authData.user;
+
+        const { data: profile, error: profileError } =
+          await supabase
+            .from("profiles")
+            .select("full_name, user_role")
+            .eq("user_id", user.id)
+            .maybeSingle();
+
+        if (profileError) throw profileError;
+
+        if (!active) return;
 
         const name =
-          user.user_metadata?.full_name ||
+          profile?.full_name ||
           user.email?.split("@")[0] ||
           "User";
 
-        const role =
-          user.user_metadata?.requested_role || "account";
-
-        if (!active) return;
+        const role = profile?.user_role || "account";
 
         setUserName(name);
         setUserEmail(user.email || "");
         setUserRole(
           role.charAt(0).toUpperCase() + role.slice(1)
         );
-        setUserInitial(name.trim().charAt(0).toUpperCase() || "U");
+        setUserInitial(
+          name.trim().charAt(0).toUpperCase() || "U"
+        );
       } catch (error) {
-        console.error("Supabase user fetch error:", error);
+        console.error("Supabase profile fetch error:", error);
       }
     }
 
@@ -175,6 +154,7 @@ export default function Home() {
     };
   }, []);
 
+  // Fetch recent loads
   useEffect(() => {
     let active = true;
 
@@ -188,9 +168,7 @@ export default function Home() {
           .order("created_at", { ascending: false })
           .limit(4);
 
-        if (error) {
-          throw error;
-        }
+        if (error) throw error;
 
         if (active && data) {
           setLoads(data as Load[]);

@@ -1,15 +1,25 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 
-const loads = [
+type Load = {
+  id: string;
+  origin: string;
+  destination: string;
+  equipment: string;
+  rate: number | string;
+  status: string;
+};
+
+const fallbackLoads: Load[] = [
   {
     id: "CFB-1001",
     origin: "Toronto, ON",
     destination: "Montreal, QC",
     equipment: "Dry Van",
-    rate: "$2,450",
+    rate: 2450,
     status: "Available",
   },
   {
@@ -17,7 +27,7 @@ const loads = [
     origin: "Vancouver, BC",
     destination: "Calgary, AB",
     equipment: "Reefer",
-    rate: "$3,200",
+    rate: 3200,
     status: "Available",
   },
   {
@@ -25,7 +35,7 @@ const loads = [
     origin: "Winnipeg, MB",
     destination: "Toronto, ON",
     equipment: "Flatbed",
-    rate: "$2,850",
+    rate: 2850,
     status: "Booked",
   },
   {
@@ -33,7 +43,7 @@ const loads = [
     origin: "Ottawa, ON",
     destination: "Quebec City, QC",
     equipment: "Dry Van",
-    rate: "$1,650",
+    rate: 1650,
     status: "Available",
   },
 ];
@@ -64,8 +74,66 @@ const navigation = [
   { name: "Settings", href: "/settings" },
 ];
 
+function formatCAD(rate: number | string) {
+  const amount = Number(rate);
+
+  if (!Number.isFinite(amount)) {
+    return String(rate);
+  }
+
+  return new Intl.NumberFormat("en-CA", {
+    style: "currency",
+    currency: "CAD",
+    maximumFractionDigits: 2,
+  }).format(amount);
+}
+
 export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [loads, setLoads] = useState<Load[]>(fallbackLoads);
+  const [loadsLoading, setLoadsLoading] = useState(true);
+  const [loadsError, setLoadsError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    async function fetchLoads() {
+      try {
+        const supabase = createClient();
+
+        const { data, error } = await supabase
+          .from("loads")
+          .select("id, origin, destination, equipment, rate, status")
+          .order("created_at", { ascending: false })
+          .limit(4);
+
+        if (error) {
+          throw error;
+        }
+
+        if (active && data) {
+          setLoads(data as Load[]);
+          setLoadsError("");
+        }
+      } catch (error) {
+        console.error("Supabase loads fetch error:", error);
+
+        if (active) {
+          setLoadsError("Unable to load live data. Showing sample loads.");
+        }
+      } finally {
+        if (active) {
+          setLoadsLoading(false);
+        }
+      }
+    }
+
+    fetchLoads();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <main className="min-h-screen bg-[#F3F5F8] text-slate-800">
@@ -197,10 +265,7 @@ export default function Home() {
 
           {/* Header */}
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-4 md:gap-4 md:px-8 md:py-5">
-
             <div className="flex items-center gap-3">
-
-              {/* Mobile Menu Button */}
               <button
                 type="button"
                 onClick={() => setMenuOpen(true)}
@@ -219,7 +284,6 @@ export default function Home() {
                   Broker Dashboard
                 </h2>
               </div>
-
             </div>
 
             <div className="flex items-center gap-2 md:gap-3">
@@ -230,7 +294,6 @@ export default function Home() {
                 B
               </div>
             </div>
-
           </header>
 
           <div className="p-4 md:p-8">
@@ -292,10 +355,25 @@ export default function Home() {
                     Latest freight listings
                   </p>
                 </div>
-                <button className="text-sm font-semibold text-[#315F89]">
+                <a
+                  href="/find-loads"
+                  className="text-sm font-semibold text-[#315F89]"
+                >
                   View All →
-                </button>
+                </a>
               </div>
+
+              {loadsLoading && (
+                <p className="px-5 py-3 text-xs text-slate-500">
+                  Loading latest loads...
+                </p>
+              )}
+
+              {loadsError && (
+                <p className="px-5 py-3 text-xs text-amber-600">
+                  {loadsError}
+                </p>
+              )}
 
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[650px] text-left text-sm">
@@ -323,7 +401,7 @@ export default function Home() {
                         <td className="px-5 py-4">{load.destination}</td>
                         <td className="px-5 py-4">{load.equipment}</td>
                         <td className="px-5 py-4 font-semibold">
-                          {load.rate}
+                          {formatCAD(load.rate)}
                         </td>
                         <td className="px-5 py-4">
                           <span
@@ -338,6 +416,17 @@ export default function Home() {
                         </td>
                       </tr>
                     ))}
+
+                    {!loadsLoading && loads.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="px-5 py-8 text-center text-sm text-slate-500"
+                        >
+                          No loads found in the database.
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>

@@ -40,12 +40,13 @@ export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
   const isPublicPage =
-    pathname === "/login" || pathname === "/register";
+    pathname === "/login" ||
+    pathname === "/register" ||
+    pathname === "/auth/callback";
 
   const isVerified =
     !error && !!user && !!user.email_confirmed_at;
 
-  // Unauthenticated or unverified users cannot access protected pages.
   if (!isVerified && !isPublicPage) {
     const loginUrl = new URL("/login", request.url);
     const redirectResponse = NextResponse.redirect(loginUrl);
@@ -57,7 +58,6 @@ export async function proxy(request: NextRequest) {
     return redirectResponse;
   }
 
-  // Verified users do not need to visit login or registration again.
   if (isVerified && isPublicPage) {
     const dashboardUrl = new URL("/", request.url);
     const redirectResponse = NextResponse.redirect(dashboardUrl);

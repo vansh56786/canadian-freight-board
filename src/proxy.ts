@@ -42,7 +42,12 @@ export async function proxy(request: NextRequest) {
   const isPublicPage =
     pathname === "/login" ||
     pathname === "/register" ||
+    pathname === "/forgot-password" ||
     pathname === "/auth/callback";
+
+  const isAuthPage =
+    pathname === "/login" ||
+    pathname === "/register";
 
   const isVerified =
     !error && !!user && !!user.email_confirmed_at;
@@ -58,7 +63,7 @@ export async function proxy(request: NextRequest) {
     return redirectResponse;
   }
 
-  if (isVerified && isPublicPage) {
+  if (isVerified && isAuthPage) {
     const dashboardUrl = new URL("/", request.url);
     const redirectResponse = NextResponse.redirect(dashboardUrl);
 

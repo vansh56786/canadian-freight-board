@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 type Load = {
@@ -89,26 +90,51 @@ function formatCAD(rate: number | string) {
 }
 
 export default function Home() {
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  async function handleLogout() {
+    if (loggingOut) return;
+
+    setLoggingOut(true);
+
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.signOut();
+
+      if (error) {
+        throw error;
+      }
+
+      router.replace("/login");
+      router.refresh();
+    } catch (error) {
+      console.error("Logout error:", error);
+      alert(
+        error instanceof Error
+          ? error.message
+          : "Unable to log out. Please try again."
+      );
+      setLoggingOut(false);
+    }
+  }
 
   const [loads, setLoads] = useState<Load[]>(fallbackLoads);
   const [loadsLoading, setLoadsLoading] = useState(true);
   const [loadsError, setLoadsError] = useState("");
 
-  // Logged-in user details
   const [userName, setUserName] = useState("User");
   const [userEmail, setUserEmail] = useState("");
   const [userRole, setUserRole] = useState("Account");
   const [userInitial, setUserInitial] = useState("U");
 
-  // Fetch actual logged-in user from Supabase
   useEffect(() => {
     let active = true;
 
     async function fetchUser() {
       try {
         const supabase = createClient();
-
         const { data, error } = await supabase.auth.getUser();
 
         if (error) {
@@ -149,7 +175,6 @@ export default function Home() {
     };
   }, []);
 
-  // Fetch recent loads from Supabase
   useEffect(() => {
     let active = true;
 
@@ -198,7 +223,7 @@ export default function Home() {
       <div className="flex min-h-screen">
 
         {/* Desktop Sidebar */}
-        <aside className="hidden w-64 shrink-0 bg-[#142D4E] p-6 text-white md:block">
+        <aside className="hidden min-h-screen w-64 shrink-0 flex-col bg-[#142D4E] p-6 text-white md:flex">
           <div className="mb-10">
             <h1 className="text-2xl font-extrabold tracking-tight">
               CFB<span className="text-blue-400">.</span>
@@ -238,11 +263,20 @@ export default function Home() {
             </button>
           </div>
 
-          <div className="mt-8 border-t border-white/10 pt-5">
+          <div className="mt-auto border-t border-white/10 pt-5">
             <p className="text-sm font-semibold">{userName}</p>
-            <p className="mt-1 text-xs text-slate-400 break-all">
+            <p className="mt-1 break-all text-xs text-slate-400">
               {userEmail}
             </p>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={loggingOut}
+              className="mt-5 w-full rounded-lg border border-white/20 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {loggingOut ? "Logging out..." : "Logout"}
+            </button>
           </div>
         </aside>
 
@@ -256,7 +290,7 @@ export default function Home() {
               className="absolute inset-0 h-full w-full bg-black/50"
             />
 
-            <aside className="relative z-10 h-full w-[280px] max-w-[85vw] overflow-y-auto bg-[#142D4E] p-6 text-white shadow-2xl">
+            <aside className="relative z-10 flex h-full w-[280px] max-w-[85vw] flex-col overflow-y-auto bg-[#142D4E] p-6 text-white shadow-2xl">
               <div className="mb-10 flex items-center justify-between">
                 <div>
                   <h1 className="text-2xl font-extrabold tracking-tight">
@@ -308,11 +342,20 @@ export default function Home() {
                 </button>
               </div>
 
-              <div className="mt-8 border-t border-white/10 pt-5">
+              <div className="mt-auto border-t border-white/10 pt-5">
                 <p className="text-sm font-semibold">{userName}</p>
-                <p className="mt-1 text-xs text-slate-400 break-all">
+                <p className="mt-1 break-all text-xs text-slate-400">
                   {userEmail}
                 </p>
+
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  disabled={loggingOut}
+                  className="mt-5 w-full rounded-lg border border-white/20 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {loggingOut ? "Logging out..." : "Logout"}
+                </button>
               </div>
             </aside>
           </div>

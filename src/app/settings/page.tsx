@@ -1,36 +1,143 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+
+type Notifications = {
+  email: boolean;
+  bookings: boolean;
+  loadUpdates: boolean;
+  documents: boolean;
+};
+
+const defaultNotifications: Notifications = {
+  email: true,
+  bookings: true,
+  loadUpdates: true,
+  documents: false,
+};
 
 export default function SettingsPage() {
+  const supabase = createClient();
+
   const [company, setCompany] = useState({
-    name: "Maple Star Logistics",
-    email: "demo@maplestar.ca",
-    phone: "+1 416 555 0100",
-    address: "Toronto, ON, Canada",
+    name: "",
+    email: "",
+    phone: "",
+    address: "",
   });
 
   const [account, setAccount] = useState({
-    name: "Demo Administrator",
-    email: "admin@maplestar.ca",
+    name: "",
+    email: "",
   });
 
-  const [notifications, setNotifications] = useState({
-    email: true,
-    bookings: true,
-    loadUpdates: true,
-    documents: false,
-  });
+  const [notifications, setNotifications] =
+    useState<Notifications>(defaultNotifications);
 
+  const [userId, setUserId] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
-  function handleSave() {
+  useEffect(() => {
+    async function loadSettings() {
+      const { data, error } = await supabase.auth.getUser();
+
+      if (error || !data.user) {
+        setErrorMessage("Unable to load account details. Please log in again.");
+        setLoading(false);
+        return;
+      }
+
+      const user = data.user;
+      const metadata = user.user_metadata || {};
+
+      setUserId(user.id);
+
+      setAccount({
+        name: metadata.full_name || "",
+        email: user.email || "",
+      });
+
+      setCompany({
+        name: metadata.company || "",
+        email: metadata.company_email || "",
+        phone: metadata.phone || "",
+        address: metadata.business_address || "",
+      });
+
+      const storedSettings = localStorage.getItem(
+        `cfb-settings-${user.id}`
+      );
+
+      if (storedSettings) {
+        try {
+          const parsed = JSON.parse(storedSettings);
+          setNotifications({
+            ...defaultNotifications,
+            ...parsed,
+          });
+        } catch {
+          setNotifications(defaultNotifications);
+        }
+      }
+
+      setLoading(false);
+    }
+
+    loadSettings();
+  }, []);
+
+  async function handleSave() {
+    setSaving(true);
+    setSaved(false);
+    setErrorMessage("");
+
+    const { data, error } = await supabase.auth.getUser();
+
+    if (error || !data.user) {
+      setErrorMessage("Your session has expired. Please log in again.");
+      setSaving(false);
+      return;
+    }
+
+    const { error: updateError } = await supabase.auth.updateUser({
+      data: {
+        ...data.user.user_metadata,
+        full_name: account.name.trim(),
+        company: company.name.trim(),
+        company_email: company.email.trim(),
+        phone: company.phone.trim(),
+        business_address: company.address.trim(),
+      },
+    });
+
+    if (updateError) {
+      setErrorMessage(updateError.message);
+      setSaving(false);
+      return;
+    }
+
     localStorage.setItem(
-      "cfb-settings",
-      JSON.stringify({ company, account, notifications })
+      `cfb-settings-${userId}`,
+      JSON.stringify(notifications)
     );
+
+    setSaving(false);
     setSaved(true);
+  }
+
+  if (loading) {
+    return (
+      <main className="min-h-screen bg-[#F3F5F8] p-6 md:p-10">
+        <div className="mx-auto max-w-5xl rounded-xl bg-white p-8 text-sm text-slate-500 shadow-sm">
+          Loading your account settings...
+        </div>
+      </main>
+    );
   }
 
   return (
@@ -56,6 +163,12 @@ export default function SettingsPage() {
           </p>
         </div>
 
+        {errorMessage && (
+          <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            {errorMessage}
+          </div>
+        )}
+
         <section className="rounded-xl bg-white p-6 shadow-sm">
           <h2 className="text-xl font-bold text-[#142D4E]">
             Company Profile
@@ -70,6 +183,7 @@ export default function SettingsPage() {
               <input
                 value={company.name}
                 onChange={(e) => setCompany({ ...company, name: e.target.value })}
+                placeholder="Enter company name"
                 className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm"
               />
             </div>
@@ -80,6 +194,7 @@ export default function SettingsPage() {
                 type="email"
                 value={company.email}
                 onChange={(e) => setCompany({ ...company, email: e.target.value })}
+                placeholder="Enter company email"
                 className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm"
               />
             </div>
@@ -89,6 +204,7 @@ export default function SettingsPage() {
               <input
                 value={company.phone}
                 onChange={(e) => setCompany({ ...company, phone: e.target.value })}
+                placeholder="Enter phone number"
                 className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm"
               />
             </div>
@@ -98,6 +214,7 @@ export default function SettingsPage() {
               <input
                 value={company.address}
                 onChange={(e) => setCompany({ ...company, address: e.target.value })}
+                placeholder="Enter business address"
                 className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm"
               />
             </div>
@@ -115,6 +232,7 @@ export default function SettingsPage() {
               <input
                 value={account.name}
                 onChange={(e) => setAccount({ ...account, name: e.target.value })}
+                placeholder="Enter your full name"
                 className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm"
               />
             </div>
@@ -124,9 +242,12 @@ export default function SettingsPage() {
               <input
                 type="email"
                 value={account.email}
-                onChange={(e) => setAccount({ ...account, email: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm"
+                readOnly
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
               />
+              <p className="mt-1 text-xs text-slate-400">
+                Your login email is managed by authentication.
+              </p>
             </div>
           </div>
         </section>
@@ -146,13 +267,16 @@ export default function SettingsPage() {
               { key: "loadUpdates", label: "Load Status Updates" },
               { key: "documents", label: "Document Notifications" },
             ].map((item) => (
-              <label key={item.key} className="flex items-center justify-between gap-4 border-b border-slate-100 pb-4">
+              <label
+                key={item.key}
+                className="flex items-center justify-between gap-4 border-b border-slate-100 pb-4"
+              >
                 <span className="text-sm font-medium text-slate-700">
                   {item.label}
                 </span>
                 <input
                   type="checkbox"
-                  checked={notifications[item.key as keyof typeof notifications]}
+                  checked={notifications[item.key as keyof Notifications]}
                   onChange={(e) =>
                     setNotifications({
                       ...notifications,
@@ -229,9 +353,10 @@ export default function SettingsPage() {
         <div className="flex flex-wrap items-center gap-4">
           <button
             onClick={handleSave}
-            className="rounded-lg bg-[#142D4E] px-7 py-3 font-semibold text-white hover:bg-[#315F89]"
+            disabled={saving}
+            className="rounded-lg bg-[#142D4E] px-7 py-3 font-semibold text-white hover:bg-[#315F89] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Save Changes
+            {saving ? "Saving..." : "Save Changes"}
           </button>
 
           {saved && (
@@ -242,8 +367,7 @@ export default function SettingsPage() {
         </div>
 
         <p className="text-xs text-slate-400">
-          Demo notice: Settings are saved in this browser only. Authentication
-          and server-side account settings will be connected later.
+          Your account and company details are saved with your Supabase account.
         </p>
 
       </div>

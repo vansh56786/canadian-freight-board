@@ -90,10 +90,66 @@ function formatCAD(rate: number | string) {
 
 export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
+
   const [loads, setLoads] = useState<Load[]>(fallbackLoads);
   const [loadsLoading, setLoadsLoading] = useState(true);
   const [loadsError, setLoadsError] = useState("");
 
+  // Logged-in user details
+  const [userName, setUserName] = useState("User");
+  const [userEmail, setUserEmail] = useState("");
+  const [userRole, setUserRole] = useState("Account");
+  const [userInitial, setUserInitial] = useState("U");
+
+  // Fetch actual logged-in user from Supabase
+  useEffect(() => {
+    let active = true;
+
+    async function fetchUser() {
+      try {
+        const supabase = createClient();
+
+        const { data, error } = await supabase.auth.getUser();
+
+        if (error) {
+          throw error;
+        }
+
+        if (!data.user || !active) {
+          return;
+        }
+
+        const user = data.user;
+
+        const name =
+          user.user_metadata?.full_name ||
+          user.email?.split("@")[0] ||
+          "User";
+
+        const role =
+          user.user_metadata?.requested_role || "account";
+
+        if (!active) return;
+
+        setUserName(name);
+        setUserEmail(user.email || "");
+        setUserRole(
+          role.charAt(0).toUpperCase() + role.slice(1)
+        );
+        setUserInitial(name.trim().charAt(0).toUpperCase() || "U");
+      } catch (error) {
+        console.error("Supabase user fetch error:", error);
+      }
+    }
+
+    fetchUser();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Fetch recent loads from Supabase
   useEffect(() => {
     let active = true;
 
@@ -119,7 +175,9 @@ export default function Home() {
         console.error("Supabase loads fetch error:", error);
 
         if (active) {
-          setLoadsError("Unable to load live data. Showing sample loads.");
+          setLoadsError(
+            "Unable to load live data. Showing sample loads."
+          );
         }
       } finally {
         if (active) {
@@ -181,9 +239,9 @@ export default function Home() {
           </div>
 
           <div className="mt-8 border-t border-white/10 pt-5">
-            <p className="text-sm font-semibold">Demo Broker Account</p>
-            <p className="mt-1 text-xs text-slate-400">
-              broker@canadianfreight.ca
+            <p className="text-sm font-semibold">{userName}</p>
+            <p className="mt-1 text-xs text-slate-400 break-all">
+              {userEmail}
             </p>
           </div>
         </aside>
@@ -251,9 +309,9 @@ export default function Home() {
               </div>
 
               <div className="mt-8 border-t border-white/10 pt-5">
-                <p className="text-sm font-semibold">Demo Broker Account</p>
-                <p className="mt-1 text-xs text-slate-400">
-                  broker@canadianfreight.ca
+                <p className="text-sm font-semibold">{userName}</p>
+                <p className="mt-1 text-xs text-slate-400 break-all">
+                  {userEmail}
                 </p>
               </div>
             </aside>
@@ -281,7 +339,7 @@ export default function Home() {
                   Canadian Freight Board
                 </p>
                 <h2 className="mt-1 text-lg font-bold text-[#142D4E] md:text-xl">
-                  Broker Dashboard
+                  {userRole} Dashboard
                 </h2>
               </div>
             </div>
@@ -290,8 +348,9 @@ export default function Home() {
               <button className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium md:px-4 md:text-sm">
                 Notifications
               </button>
+
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#315F89] text-sm font-bold text-white md:h-10 md:w-10 md:text-base">
-                B
+                {userInitial}
               </div>
             </div>
           </header>
@@ -302,7 +361,7 @@ export default function Home() {
             <div className="mb-6 flex flex-col items-start gap-4 md:mb-7 md:flex-row md:items-center md:justify-between">
               <div>
                 <h3 className="text-xl font-bold text-[#142D4E] md:text-2xl">
-                  Welcome back, Broker!
+                  Welcome back, {userName}!
                 </h3>
                 <p className="mt-1 text-sm text-slate-500">
                   Here is what is happening with your freight business today.
@@ -355,6 +414,7 @@ export default function Home() {
                     Latest freight listings
                   </p>
                 </div>
+
                 <a
                   href="/find-loads"
                   className="text-sm font-semibold text-[#315F89]"

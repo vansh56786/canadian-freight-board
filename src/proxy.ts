@@ -49,6 +49,10 @@ export async function proxy(request: NextRequest) {
     pathname === "/login" ||
     pathname === "/register";
 
+  const isAdminRoute =
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/");
+
   const isVerified =
     !error && !!user && !!user.email_confirmed_at;
 
@@ -72,6 +76,26 @@ export async function proxy(request: NextRequest) {
     });
 
     return redirectResponse;
+  }
+
+  // Server-side admin role verification
+  if (isVerified && isAdminRoute) {
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("user_role")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (profileError || profile?.user_role !== "admin") {
+      const dashboardUrl = new URL("/", request.url);
+      const redirectResponse = NextResponse.redirect(dashboardUrl);
+
+      response.cookies.getAll().forEach((cookie) => {
+        redirectResponse.cookies.set(cookie);
+      });
+
+      return redirectResponse;
+    }
   }
 
   return response;

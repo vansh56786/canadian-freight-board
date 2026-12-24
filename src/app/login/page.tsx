@@ -49,7 +49,21 @@ export default function LoginPage() {
         );
       }
 
-      router.replace("/");
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("user_role")
+        .eq("user_id", data.user.id)
+        .maybeSingle();
+
+      if (profileError) {
+        await supabase.auth.signOut();
+        throw new Error("Unable to verify your account role. Please try again.");
+      }
+
+      const destination =
+        profile?.user_role === "admin" ? "/admin" : "/";
+
+      router.replace(destination);
       router.refresh();
     } catch (err) {
       setError(
@@ -65,24 +79,20 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#F3F5F8] p-4">
       <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-sm">
-
         <div className="mb-8 text-center">
           <h1 className="text-3xl font-bold text-[#142D4E]">
             Canadian Freight Board
           </h1>
-
           <p className="mt-2 text-slate-600">
             Sign in to your account
           </p>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-5">
-
           <div>
             <label className="mb-2 block text-sm font-semibold text-slate-700">
               Email Address
             </label>
-
             <input
               required
               type="email"
@@ -98,7 +108,6 @@ export default function LoginPage() {
             <label className="mb-2 block text-sm font-semibold text-slate-700">
               Password
             </label>
-
             <input
               required
               type="password"
@@ -132,7 +141,6 @@ export default function LoginPage() {
           >
             {loading ? "Signing in..." : "Login"}
           </button>
-
         </form>
 
         <p className="mt-6 text-center text-sm text-slate-600">
@@ -153,7 +161,6 @@ export default function LoginPage() {
             Back to Dashboard
           </Link>
         </div>
-
       </div>
     </main>
   );

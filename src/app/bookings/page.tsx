@@ -1,106 +1,162 @@
 
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 
 type Booking = {
   id: string;
-  loadId: string;
-  broker: string;
-  carrier: string;
+  load_id: string;
+  broker_id: string;
+  carrier_id: string;
+  broker_company: string;
+  carrier_company: string;
   origin: string;
   destination: string;
   equipment: string;
   rate: number;
-  date: string;
   status: "Pending" | "Confirmed" | "Rejected";
+  created_at: string;
 };
 
-const initialBookings: Booking[] = [
-  {
-    id: "BKG-1001",
-    loadId: "CFB-1001",
-    broker: "Maple Star Logistics",
-    carrier: "Northern Carrier Co.",
-    origin: "Toronto, ON",
-    destination: "Montreal, QC",
-    equipment: "Dry Van",
-    rate: 2450,
-    date: "Dec 18, 2026",
-    status: "Pending",
-  },
-  {
-    id: "BKG-1002",
-    loadId: "CFB-1002",
-    broker: "Pacific Freight Group",
-    carrier: "Pacific Freight Lines",
-    origin: "Vancouver, BC",
-    destination: "Calgary, AB",
-    equipment: "Reefer",
-    rate: 3200,
-    date: "Dec 18, 2026",
-    status: "Confirmed",
-  },
-  {
-    id: "BKG-1003",
-    loadId: "CFB-1003",
-    broker: "Northern Logistics",
-    carrier: "Alberta Express Logistics",
-    origin: "Winnipeg, MB",
-    destination: "Toronto, ON",
-    equipment: "Flatbed",
-    rate: 2850,
-    date: "Dec 17, 2026",
-    status: "Rejected",
-  },
-  {
-    id: "BKG-1004",
-    loadId: "CFB-1004",
-    broker: "Capital Freight",
-    carrier: "Capital Trucking",
-    origin: "Ottawa, ON",
-    destination: "Quebec City, QC",
-    equipment: "Dry Van",
-    rate: 1650,
-    date: "Dec 16, 2026",
-    status: "Pending",
-  },
-];
-
 export default function BookingsPage() {
-  const [bookings, setBookings] = useState<Booking[]>(initialBookings);
+  const [bookings, setBookings] = useState<Booking[]>([]);
   const [filter, setFilter] = useState("All");
   const [search, setSearch] = useState("");
+  const [userId, setUserId] = useState("");
+  const [userRole, setUserRole] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [updatingId, setUpdatingId] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
 
-  function updateStatus(
+  const fetchBookings = useCallback(async () => {
+    setLoading(true);
+    setErrorMessage("");
+
+    const supabase = createClient();
+
+    const { data: authData, error: authError } =
+      await supabase.auth.getUser();
+
+    if (authError || !authData.user) {
+      window.location.href = "/login";
+      return;
+    }
+
+    const user = authData.user;
+
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("user_role")
+      .eq("user_id", user.id)
+      .single();
+
+    if (profileError || !profile) {
+      setErrorMessage(
+        profileError?.message || "Unable to load your profile."
+      );
+      setLoading(false);
+      return;
+    }
+
+    setUserId(user.id);
+    setUserRole(profile.user_role);
+
+    let data;
+    let error;
+
+    if (profile.user_role === "broker") {
+      const result = await supabase
+        .from("bookings")
+        .select("*")
+        .eq("broker_id", user.id)
+        .order("created_at", { ascending: false });
+
+      data = result.data;
+      error = result.error;
+    } else if (profile.user_role === "carrier") {
+      const result = await supabase
+        .from("bookings")
+        .select("*")
+        .eq("carrier_id", user.id)
+        .order("created_at", { ascending: false });
+
+      data = result.data;
+      error = result.error;
+    } else {
+      setErrorMessage("Your account role is not recognized.");
+      setBookings([]);
+      setLoading(false);
+      return;
+    }
+
+    if (error) {
+      setErrorMessage(error.message);
+      setBookings([]);
+    } else {
+      setBookings((data || []) as Booking[]);
+    }
+
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    fetchBookings();
+  }, [fetchBookings]);
+
+  async function updateStatus(
     id: string,
     status: "Confirmed" | "Rejected"
   ) {
-    setBookings((current) =>
-      current.map((booking) =>
-        booking.id === id ? { ...booking, status } : booking
-      )
-    );
+    setUpdatingId(id);
+    setErrorMessage("");
+
+    const supabase = createClient();
+
+    const { error } = await supabase
+      .from("bookings")
+      .update({ status })
+      .eq("id", id)
+      .eq("broker_id", userId)
+      .eq("status", "Pending");
+
+    if (error) {
+      setErrorMessage(error.message);
+    } else {
+      await fetchBookings();
+    }
+
+    setUpdatingId("");
   }
 
   const filteredBookings = bookings.filter((booking) => {
     const matchesFilter =
       filter === "All" || booking.status === filter;
 
+    const searchText = search.toLowerCase();
+
     const matchesSearch =
-      booking.id.toLowerCase().includes(search.toLowerCase()) ||
-      booking.loadId.toLowerCase().includes(search.toLowerCase()) ||
-      booking.broker.toLowerCase().includes(search.toLowerCase()) ||
-      booking.carrier.toLowerCase().includes(search.toLowerCase()) ||
-      booking.origin.toLowerCase().includes(search.toLowerCase()) ||
-      booking.destination.toLowerCase().includes(search.toLowerCase());
+      booking.id.toLowerCase().includes(searchText) ||
+      booking.load_id.toLowerCase().includes(searchText) ||
+      booking.broker_company.toLowerCase().includes(searchText) ||
+      booking.carrier_company.toLowerCase().includes(searchText) ||
+      booking.origin.toLowerCase().includes(searchText) ||
+      booking.destination.toLowerCase().includes(searchText);
 
     return matchesFilter && matchesSearch;
   });
 
-  const pending = bookings.filter((b) => b.status === "Pending").length;
-  const confirmed = bookings.filter((b) => b.status === "Confirmed").length;
-  const rejected = bookings.filter((b) => b.status === "Rejected").length;
+  const pending = bookings.filter(
+    (booking) => booking.status === "Pending"
+  ).length;
+
+  const confirmed = bookings.filter(
+    (booking) => booking.status === "Confirmed"
+  ).length;
+
+  const rejected = bookings.filter(
+    (booking) => booking.status === "Rejected"
+  ).length;
 
   return (
     <main className="min-h-screen bg-[#F3F5F8] p-6 md:p-10">
@@ -117,9 +173,11 @@ export default function BookingsPage() {
           <p className="text-sm font-semibold text-[#315F89]">
             CANADIAN FREIGHT BOARD
           </p>
+
           <h1 className="mt-2 text-3xl font-bold text-[#142D4E]">
             Bookings Management
           </h1>
+
           <p className="mt-2 text-sm text-slate-500">
             Manage carrier booking requests and load confirmations.
           </p>
@@ -181,13 +239,22 @@ export default function BookingsPage() {
           </div>
         </section>
 
+        {errorMessage && (
+          <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            {errorMessage}
+          </div>
+        )}
+
         <section className="overflow-hidden rounded-xl bg-white shadow-sm">
           <div className="border-b border-slate-100 p-6">
             <h2 className="text-xl font-bold text-[#142D4E]">
               Booking Requests
             </h2>
+
             <p className="mt-1 text-sm text-slate-500">
-              {filteredBookings.length} bookings found
+              {loading
+                ? "Loading bookings..."
+                : `${filteredBookings.length} bookings found`}
             </p>
           </div>
 
@@ -208,68 +275,99 @@ export default function BookingsPage() {
               </thead>
 
               <tbody>
-                {filteredBookings.map((booking) => (
-                  <tr key={booking.id} className="border-t border-slate-100">
-                    <td className="p-4 font-semibold text-[#315F89]">
-                      {booking.id}
-                    </td>
-                    <td className="p-4">{booking.loadId}</td>
-                    <td className="p-4">{booking.broker}</td>
-                    <td className="p-4">{booking.carrier}</td>
-                    <td className="p-4">
-                      <div>{booking.origin}</div>
-                      <div className="text-slate-400">↓ {booking.destination}</div>
-                    </td>
-                    <td className="p-4">{booking.equipment}</td>
-                    <td className="p-4 font-bold">
-                      ${booking.rate.toLocaleString("en-CA")}
-                    </td>
-                    <td className="p-4">
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                          booking.status === "Pending"
-                            ? "bg-amber-100 text-amber-700"
-                            : booking.status === "Confirmed"
-                            ? "bg-green-100 text-green-700"
-                            : "bg-red-100 text-red-700"
-                        }`}
-                      >
-                        {booking.status}
-                      </span>
-                    </td>
-                    <td className="p-4">
-                      {booking.status === "Pending" ? (
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() =>
-                              updateStatus(booking.id, "Confirmed")
-                            }
-                            className="rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold text-white hover:bg-green-700"
-                          >
-                            Accept
-                          </button>
-                          <button
-                            onClick={() =>
-                              updateStatus(booking.id, "Rejected")
-                            }
-                            className="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700"
-                          >
-                            Reject
-                          </button>
+                {!loading &&
+                  filteredBookings.map((booking) => (
+                    <tr
+                      key={booking.id}
+                      className="border-t border-slate-100"
+                    >
+                      <td className="p-4 font-semibold text-[#315F89]">
+                        {booking.id}
+                      </td>
+
+                      <td className="p-4">{booking.load_id}</td>
+                      <td className="p-4">{booking.broker_company}</td>
+                      <td className="p-4">{booking.carrier_company}</td>
+
+                      <td className="p-4">
+                        <div>{booking.origin}</div>
+                        <div className="text-slate-400">
+                          ↓ {booking.destination}
                         </div>
-                      ) : (
-                        <span className="text-xs text-slate-400">
-                          No actions
+                      </td>
+
+                      <td className="p-4">{booking.equipment}</td>
+
+                      <td className="p-4 font-bold">
+                        ${Number(booking.rate).toLocaleString("en-CA")}
+                      </td>
+
+                      <td className="p-4">
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                            booking.status === "Pending"
+                              ? "bg-amber-100 text-amber-700"
+                              : booking.status === "Confirmed"
+                                ? "bg-green-100 text-green-700"
+                                : "bg-red-100 text-red-700"
+                          }`}
+                        >
+                          {booking.status}
                         </span>
-                      )}
+                      </td>
+
+                      <td className="p-4">
+                        {userRole === "broker" &&
+                        booking.broker_id === userId &&
+                        booking.status === "Pending" ? (
+                          <div className="flex gap-2">
+                            <button
+                              disabled={updatingId === booking.id}
+                              onClick={() =>
+                                updateStatus(booking.id, "Confirmed")
+                              }
+                              className="rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+                            >
+                              Accept
+                            </button>
+
+                            <button
+                              disabled={updatingId === booking.id}
+                              onClick={() =>
+                                updateStatus(booking.id, "Rejected")
+                              }
+                              className="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-400">
+                            No actions
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+
+                {!loading && filteredBookings.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={9}
+                      className="p-10 text-center text-slate-500"
+                    >
+                      No bookings found.
                     </td>
                   </tr>
-                ))}
+                )}
 
-                {filteredBookings.length === 0 && (
+                {loading && (
                   <tr>
-                    <td colSpan={9} className="p-8 text-center text-slate-500">
-                      No bookings found.
+                    <td
+                      colSpan={9}
+                      className="p-10 text-center text-slate-500"
+                    >
+                      Loading bookings...
                     </td>
                   </tr>
                 )}
@@ -279,10 +377,8 @@ export default function BookingsPage() {
         </section>
 
         <p className="text-xs text-slate-400">
-          Demo notice: These are fictional sample bookings. Status changes are
-          temporary and will reset when the page is refreshed.
+          Booking records are loaded from your CFB database.
         </p>
-
       </div>
     </main>
   );

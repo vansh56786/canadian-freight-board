@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
 type Notifications = {
@@ -19,8 +20,6 @@ const defaultNotifications: Notifications = {
 };
 
 export default function SettingsPage() {
-  const supabase = createClient();
-
   const [company, setCompany] = useState({
     name: "",
     email: "",
@@ -36,14 +35,21 @@ export default function SettingsPage() {
   const [notifications, setNotifications] =
     useState<Notifications>(defaultNotifications);
 
-  const [userId, setUserId] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordMessage, setPasswordMessage] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+
   useEffect(() => {
     async function loadSettings() {
+      const supabase = createClient();
+
       const { data, error } = await supabase.auth.getUser();
 
       if (error || !data.user) {
@@ -55,34 +61,39 @@ export default function SettingsPage() {
       const user = data.user;
       const metadata = user.user_metadata || {};
 
-      setUserId(user.id);
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("full_name, company, phone, notification_preferences")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (profileError) {
+        setErrorMessage(profileError.message);
+      }
 
       setAccount({
-        name: metadata.full_name || "",
+        name: profile?.full_name || metadata.full_name || "",
         email: user.email || "",
       });
 
       setCompany({
-        name: metadata.company || "",
+        name: profile?.company || metadata.company || "",
         email: metadata.company_email || "",
-        phone: metadata.phone || "",
+        phone: profile?.phone || metadata.phone || "",
         address: metadata.business_address || "",
       });
 
-      const storedSettings = localStorage.getItem(
-        `cfb-settings-${user.id}`
-      );
+      const storedNotifications = profile?.notification_preferences;
 
-      if (storedSettings) {
-        try {
-          const parsed = JSON.parse(storedSettings);
-          setNotifications({
-            ...defaultNotifications,
-            ...parsed,
-          });
-        } catch {
-          setNotifications(defaultNotifications);
-        }
+      if (
+        storedNotifications &&
+        typeof storedNotifications === "object" &&
+        !Array.isArray(storedNotifications)
+      ) {
+        setNotifications({
+          ...defaultNotifications,
+          ...storedNotifications,
+        });
       }
 
       setLoading(false);
@@ -96,6 +107,8 @@ export default function SettingsPage() {
     setSaved(false);
     setErrorMessage("");
 
+    const supabase = createClient();
+
     const { data, error } = await supabase.auth.getUser();
 
     if (error || !data.user) {
@@ -104,9 +117,27 @@ export default function SettingsPage() {
       return;
     }
 
-    const { error: updateError } = await supabase.auth.updateUser({
+    const user = data.user;
+
+    const { error: profileError } = await supabase
+      .from("profiles")
+      .update({
+        full_name: account.name.trim(),
+        company: company.name.trim(),
+        phone: company.phone.trim(),
+        notification_preferences: notifications,
+      })
+      .eq("user_id", user.id);
+
+    if (profileError) {
+      setErrorMessage(profileError.message);
+      setSaving(false);
+      return;
+    }
+
+    const { error: metadataError } = await supabase.auth.updateUser({
       data: {
-        ...data.user.user_metadata,
+        ...user.user_metadata,
         full_name: account.name.trim(),
         company: company.name.trim(),
         company_email: company.email.trim(),
@@ -115,19 +146,48 @@ export default function SettingsPage() {
       },
     });
 
-    if (updateError) {
-      setErrorMessage(updateError.message);
+    if (metadataError) {
+      setErrorMessage(metadataError.message);
       setSaving(false);
       return;
     }
 
-    localStorage.setItem(
-      `cfb-settings-${userId}`,
-      JSON.stringify(notifications)
-    );
-
     setSaving(false);
     setSaved(true);
+  }
+
+  async function handlePasswordChange() {
+    setPasswordError("");
+    setPasswordMessage("");
+
+    if (password.length < 8) {
+      setPasswordError("Password must be at least 8 characters.");
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setPasswordError("Passwords do not match.");
+      return;
+    }
+
+    setChangingPassword(true);
+
+    const supabase = createClient();
+
+    const { error } = await supabase.auth.updateUser({
+      password,
+    });
+
+    if (error) {
+      setPasswordError(error.message);
+      setChangingPassword(false);
+      return;
+    }
+
+    setPassword("");
+    setConfirmPassword("");
+    setChangingPassword(false);
+    setPasswordMessage("Password changed successfully!");
   }
 
   if (loading) {
@@ -145,12 +205,12 @@ export default function SettingsPage() {
       <div className="mx-auto max-w-5xl space-y-8">
 
         <div>
-          <a
+          <Link
             href="/"
             className="mb-5 inline-flex items-center gap-2 rounded-lg bg-[#142D4E] px-5 py-3 text-sm font-semibold text-white hover:bg-[#315F89]"
           >
             ← Back to Dashboard
-          </a>
+          </Link>
 
           <p className="text-sm font-semibold text-[#315F89]">
             CANADIAN FREIGHT BOARD
@@ -295,14 +355,56 @@ export default function SettingsPage() {
             Security
           </h2>
           <p className="mt-2 text-sm text-slate-500">
-            Password management will be connected with the authentication system.
+            Update your account password securely.
           </p>
+
+          <div className="mt-5 grid gap-5 md:grid-cols-2">
+            <div>
+              <label className="mb-2 block text-sm font-medium">
+                New Password
+              </label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter new password"
+                autoComplete="new-password"
+                className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium">
+                Confirm New Password
+              </label>
+              <input
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Confirm new password"
+                autoComplete="new-password"
+                className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm"
+              />
+            </div>
+          </div>
+
+          {passwordError && (
+            <p className="mt-3 text-sm text-red-600">{passwordError}</p>
+          )}
+
+          {passwordMessage && (
+            <p className="mt-3 text-sm font-semibold text-green-600">
+              {passwordMessage}
+            </p>
+          )}
+
           <button
             type="button"
-            disabled
-            className="mt-4 cursor-not-allowed rounded-lg bg-slate-200 px-5 py-3 text-sm font-semibold text-slate-500"
+            onClick={handlePasswordChange}
+            disabled={changingPassword || !password || !confirmPassword}
+            className="mt-4 rounded-lg bg-[#142D4E] px-5 py-3 text-sm font-semibold text-white hover:bg-[#315F89] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Change Password (Coming Soon)
+            {changingPassword ? "Updating Password..." : "Change Password"}
           </button>
         </section>
 
@@ -367,7 +469,7 @@ export default function SettingsPage() {
         </div>
 
         <p className="text-xs text-slate-400">
-          Your account and company details are saved with your Supabase account.
+          Your account, company details and notification preferences are saved securely.
         </p>
 
       </div>

@@ -44,6 +44,7 @@ const navigation = [
   { name: "Lane Rates", href: "/lane-rates" },
   { name: "Bookings", href: "/bookings" },
   { name: "Documents", href: "/documents" },
+  { name: "Subscription", href: "/subscription" },
   { name: "Settings", href: "/settings" },
 ];
 
@@ -223,6 +224,8 @@ export default function Home() {
                 className={`block rounded-lg px-4 py-3 text-sm transition ${
                   item.name === "Dashboard"
                     ? "bg-[#315F89] font-semibold text-white"
+                    : item.name === "Subscription"
+                    ? "border border-blue-400/30 text-blue-200 hover:bg-white/10 hover:text-white"
                     : "text-slate-300 hover:bg-white/10 hover:text-white"
                 }`}
               >
@@ -302,6 +305,8 @@ export default function Home() {
                     className={`block rounded-lg px-4 py-3 text-sm transition ${
                       item.name === "Dashboard"
                         ? "bg-[#315F89] font-semibold text-white"
+                        : item.name === "Subscription"
+                        ? "border border-blue-400/30 text-blue-200 hover:bg-white/10 hover:text-white"
                         : "text-slate-300 hover:bg-white/10 hover:text-white"
                     }`}
                   >

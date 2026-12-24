@@ -1,7 +1,10 @@
 
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
 
 type LoadForm = {
   origin: string;
@@ -49,9 +52,18 @@ const equipmentOptions = [
 type LocationField = "pickupPostalCode" | "dropPostalCode";
 
 export default function PostLoad() {
+  const router = useRouter();
+  const supabase = createClient();
+
   const [form, setForm] = useState<LoadForm>(initialForm);
   const [submitted, setSubmitted] = useState(false);
   const [loadId, setLoadId] = useState("");
+  const [checkingAccess, setCheckingAccess] = useState(true);
+  const [authorized, setAuthorized] = useState(false);
+  const [subscriptionRequired, setSubscriptionRequired] = useState(false);
+  const [membershipMissing, setMembershipMissing] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
   const [lookupStatus, setLookupStatus] = useState({
     pickup: "",
@@ -62,6 +74,115 @@ export default function PostLoad() {
     pickup: false,
     drop: false,
   });
+
+  async function checkCompanySubscription(userId: string) {
+    const { data: memberships, error: membershipError } =
+      await supabase
+        .from("company_members")
+        .select("company_id")
+        .eq("user_id", userId);
+
+    if (membershipError) throw membershipError;
+
+    if (!memberships || memberships.length === 0) {
+      return {
+        hasMembership: false,
+        active: false,
+      };
+    }
+
+    const companyIds = memberships.map(
+      (membership) => membership.company_id
+    );
+
+    const { data: subscriptions, error: subscriptionError } =
+      await supabase
+        .from("subscriptions")
+        .select("id")
+        .in("company_id", companyIds)
+        .eq("status", "active")
+        .or(
+          `current_period_end.is.null,current_period_end.gt.${new Date().toISOString()}`
+        )
+        .limit(1);
+
+    if (subscriptionError) throw subscriptionError;
+
+    return {
+      hasMembership: true,
+      active: !!subscriptions && subscriptions.length > 0,
+    };
+  }
+
+  useEffect(() => {
+    let active = true;
+
+    async function checkBrokerAccess() {
+      try {
+        const { data: authData, error: authError } =
+          await supabase.auth.getUser();
+
+        if (authError) throw authError;
+
+        if (!authData.user) {
+          router.replace("/login");
+          return;
+        }
+
+        const { data: profile, error: profileError } =
+          await supabase
+            .from("profiles")
+            .select("user_role")
+            .eq("user_id", authData.user.id)
+            .maybeSingle();
+
+        if (profileError) throw profileError;
+
+        if (!active) return;
+
+        if (profile?.user_role !== "broker") {
+          router.replace("/");
+          return;
+        }
+
+        const access = await checkCompanySubscription(
+          authData.user.id
+        );
+
+        if (!active) return;
+
+        if (!access.hasMembership) {
+          setMembershipMissing(true);
+          return;
+        }
+
+        if (!access.active) {
+          setSubscriptionRequired(true);
+          return;
+        }
+
+        setAuthorized(true);
+      } catch (error) {
+        console.error("Access verification error:", error);
+
+        if (active) {
+          setErrorMessage(
+            "Unable to verify your account and subscription. Please try again."
+          );
+        }
+      } finally {
+        if (active) {
+          setCheckingAccess(false);
+        }
+      }
+    }
+
+    checkBrokerAccess();
+
+    return () => {
+      active = false;
+    };
+  }, [router, supabase]);
 
   function handleChange(field: keyof LoadForm, value: string) {
     setForm((previous) => ({
@@ -87,7 +208,6 @@ export default function PostLoad() {
       return;
     }
 
-    // Canadian postal lookup uses the first 3 characters (FSA).
     const lookupCode = postalCode.slice(0, 3);
 
     setLoadingLocation((previous) => ({
@@ -154,49 +274,201 @@ export default function PostLoad() {
     }
   }
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     if (!form.origin || !form.destination) {
-      alert("Please enter valid Pickup and Drop postal codes.");
+      setErrorMessage(
+        "Please enter valid Pickup and Drop postal codes."
+      );
       return;
     }
 
-    const newLoad = {
-      id: `CFB-${Date.now()}`,
-      origin: form.origin,
-      destination: form.destination,
-      pickupPostalCode: form.pickupPostalCode,
-      dropPostalCode: form.dropPostalCode,
-      pickupDate: form.pickupDate,
-      deliveryDate: form.deliveryDate,
-      equipment: form.equipment,
-      weight: Number(form.weight),
-      rate: Number(form.rate),
-      company: form.company,
-      contact: form.contact,
-      instructions: form.instructions,
-    };
+    if (Number(form.weight) <= 0 || Number(form.rate) <= 0) {
+      setErrorMessage("Weight and Rate must be greater than zero.");
+      return;
+    }
+
+    setSubmitting(true);
+    setErrorMessage("");
 
     try {
-      const existingLoads = JSON.parse(
-        localStorage.getItem("cfb-loads") || "[]"
-      );
+      const { data: authData, error: authError } =
+        await supabase.auth.getUser();
 
-      if (!Array.isArray(existingLoads)) {
-        throw new Error("Invalid saved loads data");
+      if (authError) throw authError;
+
+      if (!authData.user) {
+        router.replace("/login");
+        return;
       }
 
-      localStorage.setItem(
-        "cfb-loads",
-        JSON.stringify([...existingLoads, newLoad])
+      const { data: profile, error: profileError } =
+        await supabase
+          .from("profiles")
+          .select("user_role")
+          .eq("user_id", authData.user.id)
+          .maybeSingle();
+
+      if (profileError) throw profileError;
+
+      if (profile?.user_role !== "broker") {
+        router.replace("/");
+        return;
+      }
+
+      const access = await checkCompanySubscription(
+        authData.user.id
       );
 
-      setLoadId(newLoad.id);
+      if (!access.hasMembership) {
+        setMembershipMissing(true);
+        setAuthorized(false);
+        return;
+      }
+
+      if (!access.active) {
+        setSubscriptionRequired(true);
+        setAuthorized(false);
+        return;
+      }
+
+      const newLoadId = `CFB-${Date.now()}`;
+
+      const { data, error } = await supabase
+        .from("loads")
+        .insert({
+          id: newLoadId,
+          origin: form.origin,
+          destination: form.destination,
+          pickup_postal_code: form.pickupPostalCode,
+          drop_postal_code: form.dropPostalCode,
+          pickup_date: form.pickupDate,
+          delivery_date: form.deliveryDate,
+          equipment: form.equipment,
+          weight: Number(form.weight),
+          rate: Number(form.rate),
+          company: form.company.trim(),
+          contact: form.contact.trim(),
+          instructions: form.instructions.trim(),
+          user_id: authData.user.id,
+        })
+        .select("id")
+        .single();
+
+      if (error) throw error;
+
+      setLoadId(data.id);
       setSubmitted(true);
-    } catch {
-      alert("Unable to save load. Please try again.");
+    } catch (error) {
+      console.error("Load submission error:", error);
+
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to submit load. Please try again."
+      );
+    } finally {
+      setSubmitting(false);
     }
+  }
+
+  if (checkingAccess) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#F3F5F8] p-6">
+        <p className="text-lg font-semibold text-[#142D4E]">
+          Verifying account and subscription...
+        </p>
+      </main>
+    );
+  }
+
+  if (membershipMissing) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#F3F5F8] p-6">
+        <div className="w-full max-w-lg rounded-2xl bg-white p-8 text-center shadow-sm">
+          <div className="mb-4 text-5xl">🏢</div>
+          <h1 className="text-2xl font-bold text-[#142D4E]">
+            Company Membership Required
+          </h1>
+          <p className="mt-3 text-slate-600">
+            Your account is not linked to a company yet.
+            Please contact CFB support to complete company onboarding.
+          </p>
+          <Link
+            href="/"
+            className="mt-6 inline-block rounded-lg bg-[#142D4E] px-6 py-3 font-semibold text-white hover:bg-[#315F89]"
+          >
+            Back to Dashboard
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  if (subscriptionRequired) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#F3F5F8] p-6">
+        <div className="w-full max-w-lg rounded-2xl bg-white p-8 text-center shadow-sm">
+          <div className="mb-4 text-5xl">🔒</div>
+
+          <p className="text-sm font-semibold uppercase tracking-wider text-blue-700">
+            CFB Premium
+          </p>
+
+          <h1 className="mt-3 text-3xl font-bold text-[#142D4E]">
+            Subscription Required
+          </h1>
+
+          <p className="mt-3 text-slate-600">
+            You can explore Canadian Freight Board for free.
+            To post freight loads, your company needs an active
+            CFB Premium subscription.
+          </p>
+
+          <div className="my-6 rounded-xl bg-slate-50 p-5">
+            <p className="text-2xl font-bold text-[#142D4E]">
+              $1,800 USD
+            </p>
+            <p className="mt-1 text-sm text-slate-500">
+              Per company, billed monthly
+            </p>
+          </div>
+
+          <Link
+            href="/subscription"
+            className="block w-full rounded-lg bg-[#142D4E] px-6 py-3 font-bold text-white hover:bg-[#315F89]"
+          >
+            View Subscription Plans
+          </Link>
+
+          <Link
+            href="/"
+            className="mt-4 inline-block text-sm font-semibold text-[#315F89] hover:underline"
+          >
+            Back to Dashboard
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  if (!authorized) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#F3F5F8] p-6">
+        <div className="rounded-xl bg-white p-8 text-center shadow-sm">
+          <p className="font-semibold text-red-600">
+            {errorMessage || "You are not authorized to post loads."}
+          </p>
+          <Link
+            href="/"
+            className="mt-5 inline-block rounded-lg bg-[#142D4E] px-5 py-3 font-semibold text-white"
+          >
+            Back to Dashboard
+          </Link>
+        </div>
+      </main>
+    );
   }
 
   if (submitted) {
@@ -221,12 +493,12 @@ export default function PostLoad() {
           </div>
 
           <div className="flex flex-wrap justify-center gap-3">
-            <a
+            <Link
               href="/find-loads"
               className="rounded-lg bg-[#315F89] px-6 py-3 font-semibold text-white hover:bg-[#142D4E]"
             >
               View Loads
-            </a>
+            </Link>
 
             <button
               onClick={() => {
@@ -234,18 +506,19 @@ export default function PostLoad() {
                 setSubmitted(false);
                 setLoadId("");
                 setLookupStatus({ pickup: "", drop: "" });
+                setErrorMessage("");
               }}
               className="rounded-lg border border-slate-300 px-6 py-3 font-semibold text-[#142D4E] hover:bg-slate-100"
             >
               Post Another Load
             </button>
 
-            <a
+            <Link
               href="/"
               className="rounded-lg border border-slate-300 px-6 py-3 font-semibold text-[#142D4E] hover:bg-slate-100"
             >
               Back to Dashboard
-            </a>
+            </Link>
           </div>
         </div>
       </main>
@@ -255,12 +528,12 @@ export default function PostLoad() {
   return (
     <main className="min-h-screen bg-[#F3F5F8] p-4 md:p-8">
       <div className="mx-auto max-w-5xl">
-        <a
+        <Link
           href="/"
           className="mb-6 inline-flex rounded-lg bg-[#142D4E] px-5 py-3 text-sm font-semibold text-white hover:bg-[#315F89]"
         >
           ← Back to Dashboard
-        </a>
+        </Link>
 
         <div className="mb-6">
           <h1 className="text-3xl font-bold text-[#142D4E]">
@@ -294,6 +567,10 @@ export default function PostLoad() {
                     setLookupStatus((previous) => ({
                       ...previous,
                       pickup: "",
+                    }));
+                    setForm((previous) => ({
+                      ...previous,
+                      origin: "",
                     }));
                   }}
                   onBlur={() => lookupPostalCode("pickupPostalCode")}
@@ -343,6 +620,10 @@ export default function PostLoad() {
                     setLookupStatus((previous) => ({
                       ...previous,
                       drop: "",
+                    }));
+                    setForm((previous) => ({
+                      ...previous,
+                      destination: "",
                     }));
                   }}
                   onBlur={() => lookupPostalCode("dropPostalCode")}
@@ -540,10 +821,17 @@ export default function PostLoad() {
             </div>
           </section>
 
+          {errorMessage && (
+            <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              {errorMessage}
+            </div>
+          )}
+
           <div className="border-t border-slate-200 pt-6">
             <button
               type="submit"
               disabled={
+                submitting ||
                 loadingLocation.pickup ||
                 loadingLocation.drop ||
                 !form.origin ||
@@ -551,12 +839,12 @@ export default function PostLoad() {
               }
               className="w-full rounded-lg bg-[#142D4E] px-6 py-4 font-bold text-white hover:bg-[#315F89] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Submit Load
+              {submitting ? "Submitting Load..." : "Submit Load"}
             </button>
           </div>
 
           <p className="text-center text-xs text-slate-500">
-            Canadian Freight Board | Demo Environment | Rates in CAD
+            Canadian Freight Board | Rates in CAD
           </p>
         </form>
       </div>

@@ -1,10 +1,13 @@
 
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
 
 type Carrier = {
   id: string;
+  user_id: string;
   name: string;
   location: string;
   equipment: string;
@@ -13,69 +16,6 @@ type Carrier = {
   phone: string;
   status: string;
 };
-
-const initialCarriers: Carrier[] = [
-  {
-    id: "CAR-1001",
-    name: "Maple Star Transport",
-    location: "Toronto, ON",
-    equipment: "Dry Van, Reefer",
-    fleet: 45,
-    contact: "dispatch@maplestar.ca",
-    phone: "+1 416-555-0101",
-    status: "Active",
-  },
-  {
-    id: "CAR-1002",
-    name: "Pacific Freight Lines",
-    location: "Vancouver, BC",
-    equipment: "Reefer, Flatbed",
-    fleet: 32,
-    contact: "operations@pacificfreight.ca",
-    phone: "+1 604-555-0102",
-    status: "Active",
-  },
-  {
-    id: "CAR-1003",
-    name: "Northern Carrier Co.",
-    location: "Winnipeg, MB",
-    equipment: "Flatbed, Dry Van",
-    fleet: 28,
-    contact: "dispatch@northerncarrier.ca",
-    phone: "+1 204-555-0103",
-    status: "Active",
-  },
-  {
-    id: "CAR-1004",
-    name: "Capital Trucking",
-    location: "Ottawa, ON",
-    equipment: "Dry Van",
-    fleet: 18,
-    contact: "info@capitaltrucking.ca",
-    phone: "+1 613-555-0104",
-    status: "Pending",
-  },
-  {
-    id: "CAR-1005",
-    name: "Alberta Express Logistics",
-    location: "Calgary, AB",
-    equipment: "Reefer, Dry Van",
-    fleet: 56,
-    contact: "fleet@albertaexpress.ca",
-    phone: "+1 403-555-0105",
-    status: "Active",
-  },
-  {
-    id: "CAR-1006",
-    name: "Quebec Roadways",
-    location: "Montreal, QC",
-    equipment: "Flatbed, Step Deck",
-    fleet: 22,
-    contact: "dispatch@quebecroadways.ca",
-    phone: "+1 514-555-0106",
-    status: "Inactive",
-  },
-];
 
 const equipmentOptions = [
   "Dry Van",
@@ -98,9 +38,10 @@ const emptyForm = {
   phone: "",
 };
 
-export default function CarrierDirectory() {
-  const [carriers, setCarriers] = useState<Carrier[]>(initialCarriers);
+const supabase = createClient();
 
+export default function CarrierDirectory() {
+  const [carriers, setCarriers] = useState<Carrier[]>([]);
   const [search, setSearch] = useState("");
   const [location, setLocation] = useState("All Locations");
   const [status, setStatus] = useState("All Status");
@@ -108,24 +49,45 @@ export default function CarrierDirectory() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [selectedEquipment, setSelectedEquipment] = useState<string[]>([]);
+
   const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
 
-  // Load saved carriers from browser storage
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("cfb-carriers");
+  const loadCarriers = useCallback(async () => {
+    setLoading(true);
+    setError("");
 
-      if (saved) {
-        const parsed = JSON.parse(saved);
+    const { data: authData, error: authError } =
+      await supabase.auth.getUser();
 
-        if (Array.isArray(parsed)) {
-          setCarriers([...initialCarriers, ...parsed]);
-        }
-      }
-    } catch {
-      console.error("Unable to load saved carriers.");
+    if (authError || !authData.user) {
+      setError("Please log in to access the Carrier Directory.");
+      setLoading(false);
+      return;
     }
+
+    const { data, error: fetchError } = await supabase
+      .from("carriers")
+      .select(
+        "id, user_id, name, location, equipment, fleet, contact, phone, status"
+      )
+      .order("created_at", { ascending: false });
+
+    if (fetchError) {
+      setError(fetchError.message);
+      setLoading(false);
+      return;
+    }
+
+    setCarriers((data || []) as Carrier[]);
+    setLoading(false);
   }, []);
+
+  useEffect(() => {
+    loadCarriers();
+  }, [loadCarriers]);
 
   function toggleEquipment(item: string) {
     setSelectedEquipment((previous) =>
@@ -135,16 +97,36 @@ export default function CarrierDirectory() {
     );
   }
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
+    setMessage("");
+    setError("");
+
     if (selectedEquipment.length === 0) {
-      setMessage("Please select at least one equipment type.");
+      setError("Please select at least one equipment type.");
       return;
     }
 
-    const newCarrier: Carrier = {
+    if (!Number.isInteger(Number(form.fleet)) || Number(form.fleet) < 1) {
+      setError("Please enter a valid fleet size.");
+      return;
+    }
+
+    setSubmitting(true);
+
+    const { data: authData, error: authError } =
+      await supabase.auth.getUser();
+
+    if (authError || !authData.user) {
+      setError("Your session has expired. Please log in again.");
+      setSubmitting(false);
+      return;
+    }
+
+    const newCarrier = {
       id: `CAR-${Date.now()}`,
+      user_id: authData.user.id,
       name: form.name.trim(),
       location: form.location.trim(),
       equipment: selectedEquipment.join(", "),
@@ -154,30 +136,27 @@ export default function CarrierDirectory() {
       status: "Pending",
     };
 
-    try {
-      const saved = localStorage.getItem("cfb-carriers");
-      const existing: Carrier[] = saved ? JSON.parse(saved) : [];
+    const { error: insertError } = await supabase
+      .from("carriers")
+      .insert(newCarrier);
 
-      if (!Array.isArray(existing)) {
-        throw new Error("Invalid carrier data");
-      }
-
-      const updated = [...existing, newCarrier];
-
-      localStorage.setItem("cfb-carriers", JSON.stringify(updated));
-
-      setCarriers([...initialCarriers, ...updated]);
-
-      setForm(emptyForm);
-      setSelectedEquipment([]);
-      setShowForm(false);
-      setSearch("");
-      setLocation("All Locations");
-      setStatus("All Status");
-      setMessage("Carrier successfully registered!");
-    } catch {
-      setMessage("Unable to save carrier. Please try again.");
+    if (insertError) {
+      setError(insertError.message);
+      setSubmitting(false);
+      return;
     }
+
+    setForm(emptyForm);
+    setSelectedEquipment([]);
+    setShowForm(false);
+    setSearch("");
+    setLocation("All Locations");
+    setStatus("All Status");
+
+    setMessage("Carrier successfully registered!");
+
+    await loadCarriers();
+    setSubmitting(false);
   }
 
   const filteredCarriers = carriers.filter((carrier) => {
@@ -187,7 +166,7 @@ export default function CarrierDirectory() {
       carrier.equipment.toLowerCase().includes(search.toLowerCase());
 
     const matchesLocation =
-      location === "All Locations" || carrier.location.includes(location);
+      location === "All Locations" || carrier.location.toLowerCase().includes(location.toLowerCase());
 
     const matchesStatus =
       status === "All Status" || carrier.status === status;
@@ -211,13 +190,12 @@ export default function CarrierDirectory() {
   return (
     <main className="min-h-screen bg-[#F3F5F8] p-4 md:p-10">
       <div className="mx-auto max-w-7xl">
-
-        <a
+        <Link
           href="/"
           className="inline-flex items-center gap-2 rounded-lg bg-[#315F89] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#142D4E]"
         >
           ← Back to Dashboard
-        </a>
+        </Link>
 
         <div className="mt-6 flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
@@ -233,6 +211,7 @@ export default function CarrierDirectory() {
             onClick={() => {
               setShowForm(!showForm);
               setMessage("");
+              setError("");
             }}
             className="rounded-lg bg-[#315F89] px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#142D4E]"
           >
@@ -241,12 +220,16 @@ export default function CarrierDirectory() {
         </div>
 
         {message && (
-          <div className="mt-5 rounded-lg border border-slate-200 bg-white p-4 text-sm font-medium text-[#315F89]">
+          <div className="mt-5 rounded-lg border border-green-200 bg-green-50 p-4 text-sm font-medium text-green-700">
             {message}
           </div>
         )}
 
-        {/* Add Carrier Form */}
+        {error && (
+          <div className="mt-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700">
+            {error}
+          </div>
+        )}
 
         {showForm && (
           <form
@@ -258,7 +241,6 @@ export default function CarrierDirectory() {
             </h2>
 
             <div className="grid gap-5 md:grid-cols-2">
-
               <div>
                 <label className="mb-2 block text-sm font-semibold text-slate-700">
                   Company Name *
@@ -297,6 +279,7 @@ export default function CarrierDirectory() {
                   required
                   type="number"
                   min="1"
+                  step="1"
                   value={form.fleet}
                   onChange={(e) =>
                     setForm({ ...form, fleet: e.target.value })
@@ -337,7 +320,6 @@ export default function CarrierDirectory() {
                   className="w-full rounded-lg border border-slate-300 p-3 text-sm text-slate-800"
                 />
               </div>
-
             </div>
 
             <div className="mt-6">
@@ -366,9 +348,10 @@ export default function CarrierDirectory() {
             <div className="mt-6 flex flex-wrap gap-3">
               <button
                 type="submit"
-                className="rounded-lg bg-[#142D4E] px-7 py-3 text-sm font-semibold text-white hover:bg-[#315F89]"
+                disabled={submitting}
+                className="rounded-lg bg-[#142D4E] px-7 py-3 text-sm font-semibold text-white hover:bg-[#315F89] disabled:opacity-60"
               >
-                Register Carrier
+                {submitting ? "Registering..." : "Register Carrier"}
               </button>
 
               <button
@@ -377,6 +360,7 @@ export default function CarrierDirectory() {
                   setForm(emptyForm);
                   setSelectedEquipment([]);
                   setMessage("");
+                  setError("");
                   setShowForm(false);
                 }}
                 className="rounded-lg border border-slate-300 px-6 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50"
@@ -386,15 +370,12 @@ export default function CarrierDirectory() {
             </div>
 
             <p className="mt-4 text-xs text-slate-400">
-              New carriers will be registered with Pending status.
+              New carrier registrations will be saved with Pending status.
             </p>
           </form>
         )}
 
-        {/* Statistics */}
-
         <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-4">
-
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <p className="text-sm text-slate-500">Total Carriers</p>
             <h2 className="mt-2 text-3xl font-bold text-[#142D4E]">
@@ -422,10 +403,7 @@ export default function CarrierDirectory() {
               {totalFleet}
             </h2>
           </div>
-
         </div>
-
-        {/* Search and Filters */}
 
         <div className="mt-8 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="mb-5 font-bold text-[#142D4E]">
@@ -433,7 +411,6 @@ export default function CarrierDirectory() {
           </h2>
 
           <div className="grid gap-4 md:grid-cols-3">
-
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -465,25 +442,20 @@ export default function CarrierDirectory() {
               <option>Pending</option>
               <option>Inactive</option>
             </select>
-
           </div>
         </div>
 
-        {/* Carrier Listings */}
-
         <div className="mt-8 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-
           <div className="border-b p-5">
             <h2 className="font-bold text-[#142D4E]">
               Registered Carriers
             </h2>
             <p className="mt-1 text-sm text-slate-500">
-              {filteredCarriers.length} carriers found
+              {loading ? "Loading carriers..." : `${filteredCarriers.length} carriers found`}
             </p>
           </div>
 
           <table className="w-full min-w-[950px] text-left text-sm">
-
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
                 <th className="p-4">Carrier ID</th>
@@ -497,9 +469,8 @@ export default function CarrierDirectory() {
             </thead>
 
             <tbody>
-              {filteredCarriers.map((carrier) => (
+              {!loading && filteredCarriers.map((carrier) => (
                 <tr key={carrier.id} className="border-t hover:bg-slate-50">
-
                   <td className="p-4 font-semibold text-[#315F89]">
                     {carrier.id}
                   </td>
@@ -508,17 +479,9 @@ export default function CarrierDirectory() {
                     {carrier.name}
                   </td>
 
-                  <td className="p-4">
-                    {carrier.location}
-                  </td>
-
-                  <td className="p-4">
-                    {carrier.equipment}
-                  </td>
-
-                  <td className="p-4">
-                    {carrier.fleet} Trucks
-                  </td>
+                  <td className="p-4">{carrier.location}</td>
+                  <td className="p-4">{carrier.equipment}</td>
+                  <td className="p-4">{carrier.fleet} Trucks</td>
 
                   <td className="p-4">
                     <a
@@ -545,11 +508,10 @@ export default function CarrierDirectory() {
                       {carrier.status}
                     </span>
                   </td>
-
                 </tr>
               ))}
 
-              {filteredCarriers.length === 0 && (
+              {!loading && filteredCarriers.length === 0 && (
                 <tr>
                   <td colSpan={7} className="p-10 text-center text-slate-500">
                     No carriers found. Try different search filters.
@@ -557,15 +519,20 @@ export default function CarrierDirectory() {
                 </tr>
               )}
 
+              {loading && (
+                <tr>
+                  <td colSpan={7} className="p-10 text-center text-slate-500">
+                    Loading carriers...
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
 
         <p className="mt-4 text-xs text-slate-400">
-          Canadian Freight Board · Demo Version · All carrier information is fictional.
-          New carrier registrations are saved in this browser only.
+          Canadian Freight Board · Carrier information is stored in the database.
         </p>
-
       </div>
     </main>
   );
